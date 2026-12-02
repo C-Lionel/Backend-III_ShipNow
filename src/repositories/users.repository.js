@@ -1,9 +1,27 @@
-
 import User from "../models/user.model.js";
 
 class UsersRepository {
-  async findAll() {
-    return User.find().select("-password");
+  async findAll({ page = 1, limit = 10, filter = {} } = {}) {
+    const skip = (page - 1) * limit;
+
+    const [users, total] = await Promise.all([
+      User.find(filter)
+        .select("-password")
+        .sort({ _id: 1 })
+        .skip(skip)
+        .limit(limit)
+        .lean(),
+
+      User.countDocuments(filter)
+    ]);
+
+    return {
+      users,
+      total,
+      page,
+      limit,
+      totalPages: Math.ceil(total / limit)
+    };
   }
 
   async findById(id) {
@@ -17,7 +35,11 @@ class UsersRepository {
   async create(user) {
     const newUser = await User.create(user);
 
-    return User.findById(newUser._id).select("-password");
+    const userWithoutPassword = newUser.toObject();
+
+    delete userWithoutPassword.password;
+
+    return userWithoutPassword;
   }
 
   async update(id, updatedUser) {

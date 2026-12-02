@@ -319,4 +319,539 @@ describe("Orders API", () => {
     expect(response.body.code).to.equal("ORDER_NOT_FOUND");
   });
 
+  // TEST 15
+  it("debería utilizar los valores predeterminados de paginación", async () => {
+    const response = await request(app)
+      .get("/api/orders");
+
+    const total = await Order.countDocuments();
+
+    expect(response.status).to.equal(200);
+    expect(response.body.status).to.equal("success");
+    expect(response.body.payload).to.be.an("array");
+    expect(response.body.payload.length).to.be.at.most(10);
+
+    expect(response.body.pagination).to.deep.equal({
+      total,
+      page: 1,
+      limit: 10,
+      totalPages: Math.ceil(total / 10)
+    });
+  });
+
+  // TEST 16
+  it("debería paginar pedidos correctamente", async () => {
+    // Creamos cinco pedidos utilizando el helper existente.
+    for (let index = 0; index < 5; index++) {
+      const response = await createOrder();
+
+      expect(response.status).to.equal(201);
+    }
+
+    const total = await Order.countDocuments();
+
+    const firstPage = await request(app)
+      .get("/api/orders?page=1&limit=2");
+
+    const secondPage = await request(app)
+      .get("/api/orders?page=2&limit=2");
+
+    expect(firstPage.status).to.equal(200);
+    expect(secondPage.status).to.equal(200);
+
+    expect(firstPage.body.payload).to.have.lengthOf(2);
+    expect(secondPage.body.payload).to.have.lengthOf(2);
+
+    expect(firstPage.body.pagination).to.deep.equal({
+      total,
+      page: 1,
+      limit: 2,
+      totalPages: Math.ceil(total / 2)
+    });
+
+    expect(secondPage.body.pagination).to.deep.equal({
+      total,
+      page: 2,
+      limit: 2,
+      totalPages: Math.ceil(total / 2)
+    });
+
+    // Verificamos que no se repitan pedidos entre páginas.
+    const firstPageIds = firstPage.body.payload.map(
+      order => order._id
+    );
+
+    const secondPageIds = secondPage.body.payload.map(
+      order => order._id
+    );
+
+    secondPageIds.forEach(id => {
+      expect(firstPageIds).to.not.include(id);
+    });
+
+    // Verificamos que se conserve la relación con el cliente.
+    secondPage.body.payload.forEach(order => {
+      expect(order.customer).to.be.an("object");
+      expect(order.customer).to.have.property("email");
+      expect(order.customer).to.not.have.property("password");
+    });
+  });
+
+  // TEST 17
+  it("debería aceptar el límite máximo de 100 pedidos", async () => {
+    const response = await request(app)
+      .get("/api/orders?limit=100");
+
+    expect(response.status).to.equal(200);
+    expect(response.body.status).to.equal("success");
+    expect(response.body.pagination.limit).to.equal(100);
+    expect(response.body.payload.length).to.be.at.most(100);
+  });
+
+  // TEST 18
+  it("debería rechazar un límite superior al máximo permitido", async () => {
+    const response = await request(app)
+      .get("/api/orders?limit=101");
+
+    expect(response.status).to.equal(400);
+    expect(response.body.status).to.equal("error");
+    expect(response.body.code).to.equal("VALIDATION_ERROR");
+  });
+
+  // TEST 19
+  it("debería rechazar números de página inválidos", async () => {
+    const invalidPages = ["0", "-1", "1.5", "hola"];
+
+    for (const page of invalidPages) {
+      const response = await request(app)
+        .get(`/api/orders?page=${page}`);
+
+      expect(response.status).to.equal(400);
+      expect(response.body.status).to.equal("error");
+      expect(response.body.code).to.equal("VALIDATION_ERROR");
+    }
+  });
+
+  // TEST 20
+  it("debería rechazar límites inválidos", async () => {
+    const invalidLimits = ["0", "-5", "2.5", "hola"];
+
+    for (const limit of invalidLimits) {
+      const response = await request(app)
+        .get(`/api/orders?limit=${limit}`);
+
+      expect(response.status).to.equal(400);
+      expect(response.body.status).to.equal("error");
+      expect(response.body.code).to.equal("VALIDATION_ERROR");
+    }
+  });
+
+  // TEST 21
+  it("debería devolver un array vacío si la página no tiene resultados", async () => {
+    const total = await Order.countDocuments();
+    const limit = 10;
+    const totalPages = Math.ceil(total / limit);
+    const page = totalPages + 1;
+
+    const response = await request(app)
+      .get(`/api/orders?page=${page}&limit=${limit}`);
+
+    expect(response.status).to.equal(200);
+    expect(response.body.status).to.equal("success");
+    expect(response.body.payload).to.be.an("array").that.is.empty;
+
+    expect(response.body.pagination).to.deep.equal({
+      total,
+      page,
+      limit,
+      totalPages
+    });
+  });
+
+  // TEST 22
+  it("debería rechazar parámetros de paginación repetidos", async () => {
+    const response = await request(app)
+      .get("/api/orders?page=1&page=2");
+
+    expect(response.status).to.equal(400);
+    expect(response.body.status).to.equal("error");
+    expect(response.body.code).to.equal("VALIDATION_ERROR");
+  });
+
+    // Tests de filtrado de pedidos
+
+  // TEST 23
+  it("debería filtrar pedidos por estado correctamente", async () => {
+    const firstOrder = await createOrder();
+    const secondOrder = await createOrder();
+
+    expect(firstOrder.status).to.equal(201);
+    expect(secondOrder.status).to.equal(201);
+
+    const updateResponse = await request(app)
+      .put(`/api/orders/${secondOrder.body.payload._id}`)
+      .send({
+        status: ORDER_STATUS.ASSIGNED
+      });
+
+    expect(updateResponse.status).to.equal(200);
+
+    const status = ORDER_STATUS.CREATED;
+
+    const total = await Order.countDocuments({ status });
+
+    const response = await request(app)
+      .get(`/api/orders?status=${status}`);
+
+    expect(response.status).to.equal(200);
+    expect(response.body.status).to.equal("success");
+
+    expect(response.body.payload).to.have.lengthOf(
+      Math.min(total, 10)
+    );
+
+    response.body.payload.forEach(order => {
+      expect(order.status).to.equal(status);
+    });
+
+    expect(response.body.pagination).to.deep.equal({
+      total,
+      page: 1,
+      limit: 10,
+      totalPages: Math.ceil(total / 10)
+    });
+  });
+
+  // TEST 24
+  it("debería filtrar pedidos por prioridad correctamente", async () => {
+    const priorities = [
+      DELIVERY_PRIORITY.HIGH,
+      DELIVERY_PRIORITY.HIGH,
+      DELIVERY_PRIORITY.NORMAL,
+      DELIVERY_PRIORITY.LOW
+    ];
+
+    for (const priority of priorities) {
+      const response = await createOrder({
+        ...buildOrder(customer._id),
+        priority
+      });
+
+      expect(response.status).to.equal(201);
+    }
+
+    const priority = DELIVERY_PRIORITY.HIGH;
+
+    const total = await Order.countDocuments({ priority });
+
+    const response = await request(app)
+      .get(`/api/orders?priority=${priority}`);
+
+    expect(response.status).to.equal(200);
+    expect(response.body.status).to.equal("success");
+
+    expect(response.body.payload).to.have.lengthOf(
+      Math.min(total, 10)
+    );
+
+    response.body.payload.forEach(order => {
+      expect(order.priority).to.equal(priority);
+    });
+
+    expect(response.body.pagination).to.deep.equal({
+      total,
+      page: 1,
+      limit: 10,
+      totalPages: Math.ceil(total / 10)
+    });
+  });
+
+  // TEST 25
+  it("debería filtrar pedidos por cliente correctamente", async () => {
+    const secondCustomer = await User.create({
+      firstName: "Segundo",
+      lastName: "Cliente",
+      email: `filter.${new mongoose.Types.ObjectId()}@ejemplo.com`,
+      password: "PasswordDePrueba",
+      role: USER_ROLES.CUSTOMER
+    });
+
+    try {
+      const firstOrder = await createOrder();
+      const secondOrder = await createOrder();
+
+      const thirdOrder = await createOrder(
+        buildOrder(secondCustomer._id)
+      );
+
+      expect(firstOrder.status).to.equal(201);
+      expect(secondOrder.status).to.equal(201);
+      expect(thirdOrder.status).to.equal(201);
+
+      const response = await request(app)
+        .get(`/api/orders?customer=${customer._id}`);
+
+      expect(response.status).to.equal(200);
+      expect(response.body.status).to.equal("success");
+      expect(response.body.payload).to.have.lengthOf(2);
+
+      response.body.payload.forEach(order => {
+        expect(order.customer._id).to.equal(
+          customer._id.toString()
+        );
+
+        expect(order.customer).to.not.have.property("password");
+      });
+
+      expect(response.body.pagination).to.deep.equal({
+        total: 2,
+        page: 1,
+        limit: 10,
+        totalPages: 1
+      });
+
+    } finally {
+      await Order.deleteMany({
+        customer: secondCustomer._id
+      });
+
+      await User.findByIdAndDelete(secondCustomer._id);
+    }
+  });
+
+  // TEST 26
+  it("debería combinar los filtros de pedidos con la paginación", async () => {
+    const status = ORDER_STATUS.CREATED;
+    const priority = DELIVERY_PRIORITY.HIGH;
+
+    // Creamos cinco pedidos que coinciden con los filtros.
+    for (let index = 0; index < 5; index++) {
+      const response = await createOrder({
+        ...buildOrder(customer._id),
+        priority
+      });
+
+      expect(response.status).to.equal(201);
+    }
+
+    // Creamos un pedido con una prioridad diferente.
+    const normalOrder = await createOrder({
+      ...buildOrder(customer._id),
+      priority: DELIVERY_PRIORITY.NORMAL
+    });
+
+    expect(normalOrder.status).to.equal(201);
+
+    // Creamos un pedido con un estado diferente.
+    const assignedOrder = await createOrder({
+      ...buildOrder(customer._id),
+      priority
+    });
+
+    expect(assignedOrder.status).to.equal(201);
+
+    const updateResponse = await request(app)
+      .put(`/api/orders/${assignedOrder.body.payload._id}`)
+      .send({
+        status: ORDER_STATUS.ASSIGNED
+      });
+
+    expect(updateResponse.status).to.equal(200);
+
+    // Creamos otro cliente con un pedido que coincide
+    // en estado y prioridad, pero no en cliente.
+    const secondCustomer = await User.create({
+      firstName: "Otro",
+      lastName: "Cliente",
+      email: `combined.${new mongoose.Types.ObjectId()}@ejemplo.com`,
+      password: "PasswordDePrueba",
+      role: USER_ROLES.CUSTOMER
+    });
+
+    try {
+      const otherOrder = await createOrder({
+        ...buildOrder(secondCustomer._id),
+        priority
+      });
+
+      expect(otherOrder.status).to.equal(201);
+
+      const query =
+        `status=${status}&priority=${priority}&customer=${customer._id}`;
+
+      const firstPage = await request(app)
+        .get(`/api/orders?${query}&page=1&limit=2`);
+
+      const secondPage = await request(app)
+        .get(`/api/orders?${query}&page=2&limit=2`);
+
+      expect(firstPage.status).to.equal(200);
+      expect(secondPage.status).to.equal(200);
+
+      expect(firstPage.body.payload).to.have.lengthOf(2);
+      expect(secondPage.body.payload).to.have.lengthOf(2);
+
+      const firstPageIds = firstPage.body.payload.map(
+        order => order._id
+      );
+
+      firstPage.body.payload.forEach(order => {
+        expect(order.status).to.equal(status);
+        expect(order.priority).to.equal(priority);
+        expect(order.customer._id).to.equal(
+          customer._id.toString()
+        );
+        expect(order.customer).to.not.have.property("password");
+      });
+
+      secondPage.body.payload.forEach(order => {
+        expect(order.status).to.equal(status);
+        expect(order.priority).to.equal(priority);
+        expect(order.customer._id).to.equal(
+          customer._id.toString()
+        );
+        expect(order.customer).to.not.have.property("password");
+        expect(firstPageIds).to.not.include(order._id);
+      });
+
+      expect(firstPage.body.pagination).to.deep.equal({
+        total: 5,
+        page: 1,
+        limit: 2,
+        totalPages: 3
+      });
+
+      expect(secondPage.body.pagination).to.deep.equal({
+        total: 5,
+        page: 2,
+        limit: 2,
+        totalPages: 3
+      });
+
+    } finally {
+      await Order.deleteMany({
+        customer: secondCustomer._id
+      });
+
+      await User.findByIdAndDelete(secondCustomer._id);
+    }
+  });
+
+  // TEST 27
+  it("debería rechazar estados de pedidos inválidos", async () => {
+    const invalidStatuses = [
+      "hola",
+      "123",
+      "CREATED",
+      ""
+    ];
+
+    for (const status of invalidStatuses) {
+      const response = await request(app)
+        .get(`/api/orders?status=${status}`);
+
+      expect(response.status).to.equal(400);
+      expect(response.body.status).to.equal("error");
+      expect(response.body.code).to.equal("VALIDATION_ERROR");
+    }
+  });
+
+  // TEST 28
+  it("debería rechazar prioridades inválidas", async () => {
+    const invalidPriorities = [
+      "urgente",
+      "123",
+      "HIGH",
+      ""
+    ];
+
+    for (const priority of invalidPriorities) {
+      const response = await request(app)
+        .get(`/api/orders?priority=${priority}`);
+
+      expect(response.status).to.equal(400);
+      expect(response.body.status).to.equal("error");
+      expect(response.body.code).to.equal("VALIDATION_ERROR");
+    }
+  });
+
+  // TEST 29
+  it("debería rechazar IDs de clientes inválidos", async () => {
+    const invalidCustomers = [
+      "123",
+      "hola",
+      "abcdefghijkl",
+      "zzzzzzzzzzzzzzzzzzzzzzzz",
+      ""
+    ];
+
+    for (const customerId of invalidCustomers) {
+      const response = await request(app)
+        .get(`/api/orders?customer=${customerId}`);
+
+      expect(response.status).to.equal(400);
+      expect(response.body.status).to.equal("error");
+      expect(response.body.code).to.equal("VALIDATION_ERROR");
+    }
+  });
+
+  // TEST 30
+  it("debería rechazar filtros de pedidos repetidos", async () => {
+    const invalidQueries = [
+      `status=${ORDER_STATUS.CREATED}&status=${ORDER_STATUS.ASSIGNED}`,
+      `priority=${DELIVERY_PRIORITY.HIGH}&priority=${DELIVERY_PRIORITY.LOW}`,
+      `customer=${customer._id}&customer=${new mongoose.Types.ObjectId()}`
+    ];
+
+    for (const query of invalidQueries) {
+      const response = await request(app)
+        .get(`/api/orders?${query}`);
+
+      expect(response.status).to.equal(400);
+      expect(response.body.status).to.equal("error");
+      expect(response.body.code).to.equal("VALIDATION_ERROR");
+    }
+  });
+
+  // TEST 31
+  it("debería rechazar operadores NoSQL en los filtros de pedidos", async () => {
+    const invalidQueries = [
+      "status%5B%24ne%5D=created",
+      "priority%5B%24ne%5D=high",
+      `customer%5B%24ne%5D=${customer._id}`
+    ];
+
+    for (const query of invalidQueries) {
+      const response = await request(app)
+        .get(`/api/orders?${query}`);
+
+      expect(response.status).to.equal(400);
+      expect(response.body.status).to.equal("error");
+      expect(response.body.code).to.equal("VALIDATION_ERROR");
+    }
+  });
+
+  // TEST 32
+  it("debería devolver un array vacío si el filtro no tiene resultados", async () => {
+    const createResponse = await createOrder();
+
+    expect(createResponse.status).to.equal(201);
+
+    const fakeCustomerId = new mongoose.Types.ObjectId();
+
+    const response = await request(app)
+      .get(`/api/orders?customer=${fakeCustomerId}`);
+
+    expect(response.status).to.equal(200);
+    expect(response.body.status).to.equal("success");
+    expect(response.body.payload).to.be.an("array").that.is.empty;
+
+    expect(response.body.pagination).to.deep.equal({
+      total: 0,
+      page: 1,
+      limit: 10,
+      totalPages: 0
+    });
+  });
+
 });

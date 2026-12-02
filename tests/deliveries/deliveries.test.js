@@ -367,4 +367,665 @@ describe("Deliveries API", () => {
     );
   });
 
+  // TEST 17
+  it("debería utilizar los valores predeterminados de paginación", async () => {
+    const response = await request(app)
+      .get("/api/deliveries");
+
+    const total = await Delivery.countDocuments();
+
+    expect(response.status).to.equal(200);
+    expect(response.body.status).to.equal("success");
+    expect(response.body.payload).to.be.an("array");
+    expect(response.body.payload.length).to.be.at.most(10);
+
+    expect(response.body.pagination).to.deep.equal({
+      total,
+      page: 1,
+      limit: 10,
+      totalPages: Math.ceil(total / 10)
+    });
+  });
+
+  // TEST 18
+  it("debería paginar entregas correctamente", async () => {
+    const extraOrderIds = [];
+
+    try {
+      // Creamos cinco pedidos diferentes con sus respectivas entregas.
+      for (let index = 0; index < 5; index++) {
+        const extraOrder = await Order.create({
+          customer: customer._id,
+          items: [
+            {
+              name: "Paquete de prueba",
+              quantity: 2,
+              price: 100
+            }
+          ],
+          deliveryAddress: `Dirección de prueba ${index + 1}`,
+          total: 210,
+          shippingCost: 10,
+          declaredValue: 200
+        });
+
+        extraOrderIds.push(extraOrder._id);
+
+        const response = await createDelivery({
+          order: extraOrder._id,
+          driver: driver._id
+        });
+
+        expect(response.status).to.equal(201);
+      }
+
+      const total = await Delivery.countDocuments();
+
+      const firstPage = await request(app)
+        .get("/api/deliveries?page=1&limit=2");
+
+      const secondPage = await request(app)
+        .get("/api/deliveries?page=2&limit=2");
+
+      expect(firstPage.status).to.equal(200);
+      expect(secondPage.status).to.equal(200);
+
+      expect(firstPage.body.payload).to.have.lengthOf(2);
+      expect(secondPage.body.payload).to.have.lengthOf(2);
+
+      expect(firstPage.body.pagination).to.deep.equal({
+        total,
+        page: 1,
+        limit: 2,
+        totalPages: Math.ceil(total / 2)
+      });
+
+      expect(secondPage.body.pagination).to.deep.equal({
+        total,
+        page: 2,
+        limit: 2,
+        totalPages: Math.ceil(total / 2)
+      });
+
+      // Verificamos que no se repitan entregas entre páginas.
+      const firstPageIds = firstPage.body.payload.map(
+        delivery => delivery._id
+      );
+
+      const secondPageIds = secondPage.body.payload.map(
+        delivery => delivery._id
+      );
+
+      secondPageIds.forEach(id => {
+        expect(firstPageIds).to.not.include(id);
+      });
+
+      // Verificamos que se conserven las relaciones.
+      const paginatedDeliveries = [
+        ...firstPage.body.payload,
+        ...secondPage.body.payload
+      ];
+
+      paginatedDeliveries.forEach(delivery => {
+        expect(delivery.order).to.be.an("object");
+        expect(delivery.order).to.have.property("_id");
+
+        expect(delivery.driver).to.be.an("object");
+        expect(delivery.driver).to.have.property("email");
+        expect(delivery.driver.role).to.equal(USER_ROLES.DRIVER);
+        expect(delivery.driver).to.not.have.property("password");
+      });
+
+    } finally {
+      // Eliminamos las entregas y los pedidos adicionales.
+      await Delivery.deleteMany({
+        order: { $in: extraOrderIds }
+      });
+
+      await Order.deleteMany({
+        _id: { $in: extraOrderIds }
+      });
+    }
+  });
+
+  // TEST 19
+  it("debería aceptar el límite máximo de 100 entregas", async () => {
+    const response = await request(app)
+      .get("/api/deliveries?limit=100");
+
+    expect(response.status).to.equal(200);
+    expect(response.body.status).to.equal("success");
+    expect(response.body.pagination.limit).to.equal(100);
+    expect(response.body.payload.length).to.be.at.most(100);
+  });
+
+  // TEST 20
+  it("debería rechazar un límite superior al máximo permitido", async () => {
+    const response = await request(app)
+      .get("/api/deliveries?limit=101");
+
+    expect(response.status).to.equal(400);
+    expect(response.body.status).to.equal("error");
+    expect(response.body.code).to.equal("VALIDATION_ERROR");
+  });
+
+  // TEST 21
+  it("debería rechazar números de página inválidos", async () => {
+    const invalidPages = ["0", "-1", "1.5", "hola"];
+
+    for (const page of invalidPages) {
+      const response = await request(app)
+        .get(`/api/deliveries?page=${page}`);
+
+      expect(response.status).to.equal(400);
+      expect(response.body.status).to.equal("error");
+      expect(response.body.code).to.equal("VALIDATION_ERROR");
+    }
+  });
+
+  // TEST 22
+  it("debería rechazar límites inválidos", async () => {
+    const invalidLimits = ["0", "-5", "2.5", "hola"];
+
+    for (const limit of invalidLimits) {
+      const response = await request(app)
+        .get(`/api/deliveries?limit=${limit}`);
+
+      expect(response.status).to.equal(400);
+      expect(response.body.status).to.equal("error");
+      expect(response.body.code).to.equal("VALIDATION_ERROR");
+    }
+  });
+
+  // TEST 23
+  it("debería devolver un array vacío si la página no tiene resultados", async () => {
+    const total = await Delivery.countDocuments();
+    const limit = 10;
+    const totalPages = Math.ceil(total / limit);
+    const page = totalPages + 1;
+
+    const response = await request(app)
+      .get(`/api/deliveries?page=${page}&limit=${limit}`);
+
+    expect(response.status).to.equal(200);
+    expect(response.body.status).to.equal("success");
+    expect(response.body.payload).to.be.an("array").that.is.empty;
+
+    expect(response.body.pagination).to.deep.equal({
+      total,
+      page,
+      limit,
+      totalPages
+    });
+  });
+
+  // TEST 24
+  it("debería rechazar parámetros de paginación repetidos", async () => {
+    const response = await request(app)
+      .get("/api/deliveries?page=1&page=2");
+
+    expect(response.status).to.equal(400);
+    expect(response.body.status).to.equal("error");
+    expect(response.body.code).to.equal("VALIDATION_ERROR");
+  });
+
+    // Tests de filtrado de entregas
+
+  // Helper para crear entregas con pedidos adicionales
+  // y garantizar la limpieza de los registros de prueba.
+  const withExtraDeliveries = async (fixtures, callback) => {
+    const extraOrderIds = [];
+
+    try {
+      for (const fixture of fixtures) {
+        const extraOrder = await Order.create({
+          customer: customer._id,
+          items: [
+            {
+              name: "Paquete de prueba",
+              quantity: 2,
+              price: 100
+            }
+          ],
+          deliveryAddress: "Dirección de prueba",
+          total: 210,
+          shippingCost: 10,
+          declaredValue: 200
+        });
+
+        extraOrderIds.push(extraOrder._id);
+
+        const response = await createDelivery({
+          order: extraOrder._id,
+          ...fixture
+        });
+
+        expect(response.status).to.equal(201);
+      }
+
+      await callback();
+
+    } finally {
+      await Delivery.deleteMany({
+        order: { $in: extraOrderIds }
+      });
+
+      await Order.deleteMany({
+        _id: { $in: extraOrderIds }
+      });
+    }
+  };
+
+  // TEST 25
+  it("debería filtrar entregas por estado correctamente", async () => {
+    await withExtraDeliveries(
+      [
+        { driver: driver._id },
+        { driver: driver._id },
+        {}
+      ],
+      async () => {
+        const status = DELIVERY_STATUS.ASSIGNED;
+
+        const total = await Delivery.countDocuments({
+          status
+        });
+
+        const response = await request(app)
+          .get(`/api/deliveries?status=${status}`);
+
+        expect(response.status).to.equal(200);
+        expect(response.body.status).to.equal("success");
+
+        expect(response.body.payload).to.have.lengthOf(
+          Math.min(total, 10)
+        );
+
+        response.body.payload.forEach(delivery => {
+          expect(delivery.status).to.equal(status);
+        });
+
+        expect(response.body.pagination).to.deep.equal({
+          total,
+          page: 1,
+          limit: 10,
+          totalPages: Math.ceil(total / 10)
+        });
+      }
+    );
+  });
+
+  // TEST 26
+  it("debería filtrar entregas por prioridad correctamente", async () => {
+    await withExtraDeliveries(
+      [
+        { priority: DELIVERY_PRIORITY.HIGH },
+        { priority: DELIVERY_PRIORITY.HIGH },
+        { priority: DELIVERY_PRIORITY.NORMAL },
+        { priority: DELIVERY_PRIORITY.LOW }
+      ],
+      async () => {
+        const priority = DELIVERY_PRIORITY.HIGH;
+
+        const total = await Delivery.countDocuments({
+          priority
+        });
+
+        const response = await request(app)
+          .get(`/api/deliveries?priority=${priority}`);
+
+        expect(response.status).to.equal(200);
+        expect(response.body.status).to.equal("success");
+
+        expect(response.body.payload).to.have.lengthOf(
+          Math.min(total, 10)
+        );
+
+        response.body.payload.forEach(delivery => {
+          expect(delivery.priority).to.equal(priority);
+        });
+
+        expect(response.body.pagination).to.deep.equal({
+          total,
+          page: 1,
+          limit: 10,
+          totalPages: Math.ceil(total / 10)
+        });
+      }
+    );
+  });
+
+  // TEST 27
+  it("debería filtrar entregas por repartidor correctamente", async () => {
+    const secondDriver = await User.create({
+      firstName: "Segundo",
+      lastName: "Repartidor",
+      email: `filter.driver.${new mongoose.Types.ObjectId()}@ejemplo.com`,
+      password: "PasswordDePrueba",
+      role: USER_ROLES.DRIVER
+    });
+
+    try {
+      await withExtraDeliveries(
+        [
+          { driver: driver._id },
+          { driver: driver._id },
+          { driver: secondDriver._id },
+          {}
+        ],
+        async () => {
+          const response = await request(app)
+            .get(`/api/deliveries?driver=${driver._id}`);
+
+          expect(response.status).to.equal(200);
+          expect(response.body.status).to.equal("success");
+          expect(response.body.payload).to.have.lengthOf(2);
+
+          response.body.payload.forEach(delivery => {
+            expect(delivery.driver._id).to.equal(
+              driver._id.toString()
+            );
+
+            expect(delivery.driver.role).to.equal(
+              USER_ROLES.DRIVER
+            );
+
+            expect(delivery.driver).to.not.have.property(
+              "password"
+            );
+          });
+
+          expect(response.body.pagination).to.deep.equal({
+            total: 2,
+            page: 1,
+            limit: 10,
+            totalPages: 1
+          });
+        }
+      );
+
+    } finally {
+      await User.findByIdAndDelete(secondDriver._id);
+    }
+  });
+
+  // TEST 28
+  it("debería combinar los filtros de entregas con la paginación", async () => {
+    const status = DELIVERY_STATUS.ASSIGNED;
+    const priority = DELIVERY_PRIORITY.HIGH;
+
+    const secondDriver = await User.create({
+      firstName: "Otro",
+      lastName: "Repartidor",
+      email: `combined.driver.${new mongoose.Types.ObjectId()}@ejemplo.com`,
+      password: "PasswordDePrueba",
+      role: USER_ROLES.DRIVER
+    });
+
+    try {
+      // Creamos cinco entregas que coinciden con los filtros.
+      const fixtures = Array.from(
+        { length: 5 },
+        () => ({
+          driver: driver._id,
+          priority
+        })
+      );
+
+      // Entrega con prioridad diferente.
+      fixtures.push({
+        driver: driver._id,
+        priority: DELIVERY_PRIORITY.NORMAL
+      });
+
+      // Entrega con estado pendiente y sin repartidor.
+      fixtures.push({
+        priority
+      });
+
+      // Entrega con un repartidor diferente.
+      fixtures.push({
+        driver: secondDriver._id,
+        priority
+      });
+
+      await withExtraDeliveries(fixtures, async () => {
+        // Cambiamos temporalmente el estado de una entrega
+        // adicional para comprobar el filtro status de forma aislada.
+        const additionalOrder = await Order.create({
+          customer: customer._id,
+          items: [
+            {
+              name: "Paquete adicional",
+              quantity: 2,
+              price: 100
+            }
+          ],
+          deliveryAddress: "Dirección adicional",
+          total: 210,
+          shippingCost: 10,
+          declaredValue: 200
+        });
+
+        try {
+          const additionalDelivery = await createDelivery({
+            order: additionalOrder._id,
+            driver: driver._id,
+            priority
+          });
+
+          expect(additionalDelivery.status).to.equal(201);
+
+          const updateResponse = await request(app)
+            .put(`/api/deliveries/${additionalDelivery.body.payload._id}`)
+            .send({
+              status: DELIVERY_STATUS.IN_TRANSIT
+            });
+
+          expect(updateResponse.status).to.equal(200);
+
+          const query =
+            `status=${status}&priority=${priority}&driver=${driver._id}`;
+
+          const firstPage = await request(app)
+            .get(`/api/deliveries?${query}&page=1&limit=2`);
+
+          const secondPage = await request(app)
+            .get(`/api/deliveries?${query}&page=2&limit=2`);
+
+          const thirdPage = await request(app)
+            .get(`/api/deliveries?${query}&page=3&limit=2`);
+
+          expect(firstPage.status).to.equal(200);
+          expect(secondPage.status).to.equal(200);
+          expect(thirdPage.status).to.equal(200);
+
+          expect(firstPage.body.payload).to.have.lengthOf(2);
+          expect(secondPage.body.payload).to.have.lengthOf(2);
+          expect(thirdPage.body.payload).to.have.lengthOf(1);
+
+          const allDeliveries = [
+            ...firstPage.body.payload,
+            ...secondPage.body.payload,
+            ...thirdPage.body.payload
+          ];
+
+          const deliveryIds = allDeliveries.map(
+            delivery => delivery._id
+          );
+
+          // Verificamos que no se repitan entregas.
+          expect(new Set(deliveryIds).size).to.equal(5);
+
+          allDeliveries.forEach(delivery => {
+            expect(delivery.status).to.equal(status);
+            expect(delivery.priority).to.equal(priority);
+
+            expect(delivery.driver._id).to.equal(
+              driver._id.toString()
+            );
+
+            expect(delivery.driver).to.not.have.property(
+              "password"
+            );
+
+            expect(delivery.order).to.be.an("object");
+            expect(delivery.order).to.have.property("_id");
+          });
+
+          expect(firstPage.body.pagination).to.deep.equal({
+            total: 5,
+            page: 1,
+            limit: 2,
+            totalPages: 3
+          });
+
+          expect(secondPage.body.pagination).to.deep.equal({
+            total: 5,
+            page: 2,
+            limit: 2,
+            totalPages: 3
+          });
+
+          expect(thirdPage.body.pagination).to.deep.equal({
+            total: 5,
+            page: 3,
+            limit: 2,
+            totalPages: 3
+          });
+
+        } finally {
+          await Delivery.deleteMany({
+            order: additionalOrder._id
+          });
+
+          await Order.findByIdAndDelete(additionalOrder._id);
+        }
+      });
+
+    } finally {
+      await User.findByIdAndDelete(secondDriver._id);
+    }
+  });
+
+  // TEST 29
+  it("debería rechazar estados de entregas inválidos", async () => {
+    const invalidStatuses = [
+      "hola",
+      "123",
+      "ASSIGNED",
+      ""
+    ];
+
+    for (const status of invalidStatuses) {
+      const response = await request(app)
+        .get(`/api/deliveries?status=${status}`);
+
+      expect(response.status).to.equal(400);
+      expect(response.body.status).to.equal("error");
+      expect(response.body.code).to.equal("VALIDATION_ERROR");
+    }
+  });
+
+  // TEST 30
+  it("debería rechazar prioridades inválidas", async () => {
+    const invalidPriorities = [
+      "urgente",
+      "123",
+      "HIGH",
+      ""
+    ];
+
+    for (const priority of invalidPriorities) {
+      const response = await request(app)
+        .get(`/api/deliveries?priority=${priority}`);
+
+      expect(response.status).to.equal(400);
+      expect(response.body.status).to.equal("error");
+      expect(response.body.code).to.equal("VALIDATION_ERROR");
+    }
+  });
+
+  // TEST 31
+  it("debería rechazar IDs de repartidores inválidos", async () => {
+    const invalidDrivers = [
+      "123",
+      "hola",
+      "abcdefghijkl",
+      "zzzzzzzzzzzzzzzzzzzzzzzz",
+      ""
+    ];
+
+    for (const driverId of invalidDrivers) {
+      const response = await request(app)
+        .get(`/api/deliveries?driver=${driverId}`);
+
+      expect(response.status).to.equal(400);
+      expect(response.body.status).to.equal("error");
+      expect(response.body.code).to.equal("VALIDATION_ERROR");
+    }
+  });
+
+  // TEST 32
+  it("debería rechazar filtros de entregas repetidos", async () => {
+    const invalidQueries = [
+      `status=${DELIVERY_STATUS.PENDING}&status=${DELIVERY_STATUS.ASSIGNED}`,
+      `priority=${DELIVERY_PRIORITY.HIGH}&priority=${DELIVERY_PRIORITY.LOW}`,
+      `driver=${driver._id}&driver=${new mongoose.Types.ObjectId()}`
+    ];
+
+    for (const query of invalidQueries) {
+      const response = await request(app)
+        .get(`/api/deliveries?${query}`);
+
+      expect(response.status).to.equal(400);
+      expect(response.body.status).to.equal("error");
+      expect(response.body.code).to.equal("VALIDATION_ERROR");
+    }
+  });
+
+  // TEST 33
+  it("debería rechazar operadores NoSQL en los filtros de entregas", async () => {
+    const invalidQueries = [
+      "status%5B%24ne%5D=assigned",
+      "priority%5B%24ne%5D=high",
+      `driver%5B%24ne%5D=${driver._id}`
+    ];
+
+    for (const query of invalidQueries) {
+      const response = await request(app)
+        .get(`/api/deliveries?${query}`);
+
+      expect(response.status).to.equal(400);
+      expect(response.body.status).to.equal("error");
+      expect(response.body.code).to.equal("VALIDATION_ERROR");
+    }
+  });
+
+  // TEST 34
+  it("debería devolver un array vacío si el filtro no tiene resultados", async () => {
+    const createResponse = await createDelivery({
+      order: order._id,
+      driver: driver._id
+    });
+
+    expect(createResponse.status).to.equal(201);
+
+    const fakeDriverId = new mongoose.Types.ObjectId();
+
+    const response = await request(app)
+      .get(`/api/deliveries?driver=${fakeDriverId}`);
+
+    expect(response.status).to.equal(200);
+    expect(response.body.status).to.equal("success");
+    expect(response.body.payload).to.be.an("array").that.is.empty;
+
+    expect(response.body.pagination).to.deep.equal({
+      total: 0,
+      page: 1,
+      limit: 10,
+      totalPages: 0
+    });
+  });
+
 });

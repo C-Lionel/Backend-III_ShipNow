@@ -1,4 +1,3 @@
-
 import bcrypt from "bcryptjs";
 import mongoose from "mongoose";
 import fs from "node:fs/promises";
@@ -12,6 +11,7 @@ import usersRepository from "../repositories/users.repository.js";
 import AppError from "../utils/errors.js";
 import { ErrorDictionary } from "../utils/errorDictionary.js";
 import logger from "../utils/logger.js";
+import { validatePagination } from "../utils/pagination.js";
 
 import {
   moveUserDocument,
@@ -24,8 +24,27 @@ const ALLOWED_USER_DOCUMENT_TYPES = [
 ];
 
 class UsersService {
-  async findAll() {
-    return usersRepository.findAll();
+  async findAll(query = {}) {
+    const { page, limit } = validatePagination(query);
+
+    const filter = {};
+
+    if (query.role !== undefined) {
+      if (
+        typeof query.role !== "string" ||
+        !Object.values(USER_ROLES).includes(query.role)
+      ) {
+        throw new AppError(ErrorDictionary.VALIDATION_ERROR);
+      }
+
+      filter.role = query.role;
+    }
+
+    return usersRepository.findAll({
+      page,
+      limit,
+      filter
+    });
   }
 
   async findById(id) {
@@ -46,17 +65,18 @@ class UsersService {
       throw new AppError(ErrorDictionary.USER_ROLE_FORBIDDEN);
     }
 
-    const existingUser = await usersRepository.findByEmail(user.email);
-
-    if (existingUser) {
-      throw new AppError(ErrorDictionary.EMAIL_ALREADY_EXISTS);
-    }
-
+    // Validar la contraseña antes de consultar MongoDB.
     if (
       typeof user.password !== "string" ||
       !user.password.trim()
     ) {
       throw new AppError(ErrorDictionary.INVALID_PASSWORD);
+    }
+
+    const existingUser = await usersRepository.findByEmail(user.email);
+
+    if (existingUser) {
+      throw new AppError(ErrorDictionary.EMAIL_ALREADY_EXISTS);
     }
 
     const hashedPassword = await bcrypt.hash(user.password, 12);

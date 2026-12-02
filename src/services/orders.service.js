@@ -1,9 +1,12 @@
+import mongoose from "mongoose";
 
 import ordersRepository from "../repositories/orders.repository.js";
 import usersRepository from "../repositories/users.repository.js";
 import AppError from "../utils/errors.js";
 import { ErrorDictionary } from "../utils/errorDictionary.js";
 import logger from "../utils/logger.js";
+import { validatePagination } from "../utils/pagination.js";
+
 import {
   USER_ROLES,
   ORDER_STATUS,
@@ -11,8 +14,51 @@ import {
 } from "../constants/index.js";
 
 class OrdersService {
-  async findAll(filter = {}) {
-    return ordersRepository.findAll(filter);
+  async findAll(query = {}) {
+    const { page, limit } = validatePagination(query);
+
+    const filter = {};
+
+    // Validar filtro por estado.
+    if (query.status !== undefined) {
+      if (
+        typeof query.status !== "string" ||
+        !Object.values(ORDER_STATUS).includes(query.status)
+      ) {
+        throw new AppError(ErrorDictionary.VALIDATION_ERROR);
+      }
+
+      filter.status = query.status;
+    }
+
+    // Validar filtro por prioridad.
+    if (query.priority !== undefined) {
+      if (
+        typeof query.priority !== "string" ||
+        !Object.values(DELIVERY_PRIORITY).includes(query.priority)
+      ) {
+        throw new AppError(ErrorDictionary.VALIDATION_ERROR);
+      }
+
+      filter.priority = query.priority;
+    }
+
+    // Validar filtro por cliente.
+    if (query.customer !== undefined) {
+      if (
+        typeof query.customer !== "string" ||
+        !mongoose.isObjectIdOrHexString(query.customer)
+      ) {
+        throw new AppError(ErrorDictionary.VALIDATION_ERROR);
+      }
+
+      filter.customer = query.customer;
+    }
+
+    return ordersRepository.findAll(filter, {
+      page,
+      limit
+    });
   }
 
   async findById(id) {
@@ -26,6 +72,11 @@ class OrdersService {
   }
 
   async create(orderData) {
+    // Validar los items antes de consultar MongoDB.
+    if (!Array.isArray(orderData.items) || orderData.items.length === 0) {
+      throw new AppError(ErrorDictionary.ORDER_ITEMS_REQUIRED);
+    }
+
     const customer = await usersRepository.findById(orderData.customer);
 
     if (!customer) {
@@ -34,10 +85,6 @@ class OrdersService {
 
     if (customer.role !== USER_ROLES.CUSTOMER) {
       throw new AppError(ErrorDictionary.INVALID_CUSTOMER_ROLE);
-    }
-
-    if (!Array.isArray(orderData.items) || orderData.items.length === 0) {
-      throw new AppError(ErrorDictionary.ORDER_ITEMS_REQUIRED);
     }
 
     const itemsTotal = orderData.items.reduce(

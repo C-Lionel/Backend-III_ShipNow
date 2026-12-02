@@ -1,4 +1,3 @@
-
 import mongoose from "mongoose";
 import fs from "node:fs/promises";
 
@@ -9,6 +8,7 @@ import usersRepository from "../repositories/users.repository.js";
 import AppError from "../utils/errors.js";
 import { ErrorDictionary } from "../utils/errorDictionary.js";
 import logger from "../utils/logger.js";
+import { validatePagination } from "../utils/pagination.js";
 
 import {
   getRelativeUploadPath
@@ -22,8 +22,52 @@ import {
 } from "../constants/index.js";
 
 class DeliveriesService {
-  async findAll() {
-    return deliveriesRepository.findAll();
+  async findAll(query = {}) {
+    const { page, limit } = validatePagination(query);
+
+    const filter = {};
+
+    // Validar filtro por estado.
+    if (query.status !== undefined) {
+      if (
+        typeof query.status !== "string" ||
+        !Object.values(DELIVERY_STATUS).includes(query.status)
+      ) {
+        throw new AppError(ErrorDictionary.VALIDATION_ERROR);
+      }
+
+      filter.status = query.status;
+    }
+
+    // Validar filtro por prioridad.
+    if (query.priority !== undefined) {
+      if (
+        typeof query.priority !== "string" ||
+        !Object.values(DELIVERY_PRIORITY).includes(query.priority)
+      ) {
+        throw new AppError(ErrorDictionary.VALIDATION_ERROR);
+      }
+
+      filter.priority = query.priority;
+    }
+
+    // Validar filtro por repartidor.
+    if (query.driver !== undefined) {
+      if (
+        typeof query.driver !== "string" ||
+        !mongoose.isObjectIdOrHexString(query.driver)
+      ) {
+        throw new AppError(ErrorDictionary.VALIDATION_ERROR);
+      }
+
+      filter.driver = query.driver;
+    }
+
+    return deliveriesRepository.findAll({
+      page,
+      limit,
+      filter
+    });
   }
 
   async findById(id) {
@@ -43,8 +87,16 @@ class DeliveriesService {
   async create(deliveryData) {
     const { order: orderId, driver: driverId } = deliveryData;
 
+    // Validar los identificadores antes de consultar MongoDB.
     if (!mongoose.isValidObjectId(orderId)) {
       throw new AppError(ErrorDictionary.INVALID_ORDER_ID);
+    }
+
+    if (
+      driverId != null &&
+      !mongoose.isValidObjectId(driverId)
+    ) {
+      throw new AppError(ErrorDictionary.INVALID_DRIVER_ID);
     }
 
     const order = await ordersRepository.findById(orderId);
@@ -60,10 +112,6 @@ class DeliveriesService {
     }
 
     if (driverId != null) {
-      if (!mongoose.isValidObjectId(driverId)) {
-        throw new AppError(ErrorDictionary.INVALID_DRIVER_ID);
-      }
-
       const driver = await usersRepository.findById(driverId);
 
       if (!driver || driver.role !== USER_ROLES.DRIVER) {
@@ -94,13 +142,7 @@ class DeliveriesService {
       throw new AppError(ErrorDictionary.INVALID_DELIVERY_ID);
     }
 
-    const delivery = await deliveriesRepository.findById(id);
-
-    if (!delivery) {
-      throw new AppError(ErrorDictionary.DELIVERY_NOT_FOUND);
-    }
-
-    // No permitimos cambiar el pedido asociado a la entrega
+    // Validar los campos protegidos antes de consultar MongoDB.
     if (deliveryData.order !== undefined) {
       throw new AppError(
         ErrorDictionary.DELIVERY_ORDER_CHANGE_FORBIDDEN
@@ -112,23 +154,32 @@ class DeliveriesService {
       throw new AppError(ErrorDictionary.VALIDATION_ERROR);
     }
 
-    // Validamos el repartidor si se intenta modificar
-    if (deliveryData.driver !== undefined) {
-      if (
-        deliveryData.driver !== null &&
-        !mongoose.isValidObjectId(deliveryData.driver)
-      ) {
-        throw new AppError(ErrorDictionary.INVALID_DRIVER_ID);
-      }
+    // Validar el identificador del repartidor.
+    if (
+      deliveryData.driver !== undefined &&
+      deliveryData.driver !== null &&
+      !mongoose.isValidObjectId(deliveryData.driver)
+    ) {
+      throw new AppError(ErrorDictionary.INVALID_DRIVER_ID);
+    }
 
-      if (deliveryData.driver !== null) {
-        const driver = await usersRepository.findById(
-          deliveryData.driver
-        );
+    const delivery = await deliveriesRepository.findById(id);
 
-        if (!driver || driver.role !== USER_ROLES.DRIVER) {
-          throw new AppError(ErrorDictionary.INVALID_DRIVER);
-        }
+    if (!delivery) {
+      throw new AppError(ErrorDictionary.DELIVERY_NOT_FOUND);
+    }
+
+    // Validar el repartidor si se intenta modificar.
+    if (
+      deliveryData.driver !== undefined &&
+      deliveryData.driver !== null
+    ) {
+      const driver = await usersRepository.findById(
+        deliveryData.driver
+      );
+
+      if (!driver || driver.role !== USER_ROLES.DRIVER) {
+        throw new AppError(ErrorDictionary.INVALID_DRIVER);
       }
     }
 
@@ -136,6 +187,10 @@ class DeliveriesService {
       id,
       deliveryData
     );
+
+    if (!updatedDelivery) {
+      throw new AppError(ErrorDictionary.DELIVERY_NOT_FOUND);
+    }
 
     return updatedDelivery;
   }

@@ -1,14 +1,25 @@
-
 import ordersService from "../services/orders.service.js";
 
 class OrdersController {
   async findAll(req, res, next) {
     try {
-      const orders = await ordersService.findAll();
+      const {
+        orders,
+        total,
+        page,
+        limit,
+        totalPages
+      } = await ordersService.findAll(req.query);
 
       res.status(200).json({
         status: "success",
-        payload: orders
+        payload: orders,
+        pagination: {
+          total,
+          page,
+          limit,
+          totalPages
+        }
       });
     } catch (error) {
       next(error);

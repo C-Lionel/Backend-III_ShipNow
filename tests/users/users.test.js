@@ -15,6 +15,158 @@ describe("Users API", () => {
     expect(response.body.payload).to.be.an("array");
   });
 
+    // Tests de paginación
+
+  it("debería utilizar los valores predeterminados de paginación", async () => {
+    const response = await request(app)
+      .get("/api/users");
+
+    const total = await User.countDocuments();
+
+    expect(response.status).to.equal(200);
+    expect(response.body.status).to.equal("success");
+    expect(response.body.payload).to.be.an("array");
+    expect(response.body.payload.length).to.be.at.most(10);
+
+    expect(response.body.pagination).to.deep.equal({
+      total,
+      page: 1,
+      limit: 10,
+      totalPages: Math.ceil(total / 10)
+    });
+  });
+
+  it("debería paginar usuarios correctamente", async () => {
+    const prefix = `pagination.${Date.now()}.${Math.random().toString(36).slice(2)}`;
+
+    const users = Array.from({ length: 5 }, (_, index) => ({
+      firstName: "Usuario",
+      lastName: "Paginacion",
+      email: `${prefix}.${index}@ejemplo.com`,
+      password: "Test123456",
+      role: "customer"
+    }));
+
+    const emails = users.map(user => user.email);
+
+    try {
+      await User.insertMany(users);
+
+      const total = await User.countDocuments();
+
+      const firstPage = await request(app)
+        .get("/api/users?page=1&limit=2");
+
+      const secondPage = await request(app)
+        .get("/api/users?page=2&limit=2");
+
+      expect(firstPage.status).to.equal(200);
+      expect(secondPage.status).to.equal(200);
+
+      expect(firstPage.body.payload).to.have.lengthOf(2);
+      expect(secondPage.body.payload).to.have.lengthOf(2);
+
+      expect(secondPage.body.pagination).to.deep.equal({
+        total,
+        page: 2,
+        limit: 2,
+        totalPages: Math.ceil(total / 2)
+      });
+
+      // Verificamos que no se repitan usuarios entre páginas.
+      const firstPageIds = firstPage.body.payload.map(user => user._id);
+      const secondPageIds = secondPage.body.payload.map(user => user._id);
+
+      secondPageIds.forEach(id => {
+        expect(firstPageIds).to.not.include(id);
+      });
+
+      // Verificamos que no se expongan contraseñas.
+      secondPage.body.payload.forEach(user => {
+        expect(user).to.not.have.property("password");
+      });
+
+    } finally {
+      await User.deleteMany({
+        email: { $in: emails }
+      });
+    }
+  });
+
+  it("debería aceptar el límite máximo de 100 usuarios", async () => {
+    const response = await request(app)
+      .get("/api/users?limit=100");
+
+    expect(response.status).to.equal(200);
+    expect(response.body.pagination.limit).to.equal(100);
+    expect(response.body.payload.length).to.be.at.most(100);
+  });
+
+  it("debería rechazar un límite superior al máximo permitido", async () => {
+    const response = await request(app)
+      .get("/api/users?limit=101");
+
+    expect(response.status).to.equal(400);
+    expect(response.body.status).to.equal("error");
+    expect(response.body.code).to.equal("VALIDATION_ERROR");
+  });
+
+  it("debería rechazar números de página inválidos", async () => {
+    const invalidPages = ["0", "-1", "1.5", "hola"];
+
+    for (const page of invalidPages) {
+      const response = await request(app)
+        .get(`/api/users?page=${page}`);
+
+      expect(response.status).to.equal(400);
+      expect(response.body.status).to.equal("error");
+      expect(response.body.code).to.equal("VALIDATION_ERROR");
+    }
+  });
+
+  it("debería rechazar límites inválidos", async () => {
+    const invalidLimits = ["0", "-5", "2.5", "hola"];
+
+    for (const limit of invalidLimits) {
+      const response = await request(app)
+        .get(`/api/users?limit=${limit}`);
+
+      expect(response.status).to.equal(400);
+      expect(response.body.status).to.equal("error");
+      expect(response.body.code).to.equal("VALIDATION_ERROR");
+    }
+  });
+
+  it("debería devolver un array vacío si la página no tiene resultados", async () => {
+    const total = await User.countDocuments();
+    const limit = 10;
+    const totalPages = Math.ceil(total / limit);
+    const page = totalPages + 1;
+
+    const response = await request(app)
+      .get(`/api/users?page=${page}&limit=${limit}`);
+
+    expect(response.status).to.equal(200);
+    expect(response.body.status).to.equal("success");
+    expect(response.body.payload).to.be.an("array").that.is.empty;
+
+    expect(response.body.pagination).to.deep.equal({
+      total,
+      page,
+      limit,
+      totalPages
+    });
+  });
+
+  it("debería rechazar parámetros de paginación repetidos", async () => {
+    const response = await request(app)
+      .get("/api/users?page=1&page=2");
+
+    expect(response.status).to.equal(400);
+    expect(response.body.status).to.equal("error");
+    expect(response.body.code).to.equal("VALIDATION_ERROR");
+  });
+
   it("debería devolver 404 si el usuario no existe", async () => {
     const userId = "507f1f77bcf86cd799439011";
 
@@ -358,6 +510,245 @@ it("debería impedir registrar un usuario con rol de administrador", async () =>
   }
 });
 
+  // Tests de filtrado por rol
+
+  it("debería filtrar usuarios por rol correctamente", async () => {
+    const prefix = `filter.${Date.now()}.${Math.random().toString(36).slice(2)}`;
+
+    const users = ["driver", "driver", "customer", "admin", "store"]
+      .map((role, index) => ({
+        firstName: "Usuario",
+        lastName: "Filtro",
+        email: `${prefix}.${index}@ejemplo.com`,
+        password: "Test123456",
+        role
+      }));
+
+    const emails = users.map(user => user.email);
+
+    try {
+      await User.insertMany(users);
+
+      const total = await User.countDocuments({
+        role: "driver"
+      });
+
+      const response = await request(app)
+        .get("/api/users?role=driver");
+
+      expect(response.status).to.equal(200);
+      expect(response.body.status).to.equal("success");
+
+      expect(response.body.payload).to.have.lengthOf(
+        Math.min(total, 10)
+      );
+
+      response.body.payload.forEach(user => {
+        expect(user.role).to.equal("driver");
+        expect(user).to.not.have.property("password");
+      });
+
+      expect(response.body.pagination).to.deep.equal({
+        total,
+        page: 1,
+        limit: 10,
+        totalPages: Math.ceil(total / 10)
+      });
+
+    } finally {
+      await User.deleteMany({
+        email: { $in: emails }
+      });
+    }
+  });
+
+  
+  it("debería combinar el filtro por rol con la paginación", async () => {
+    const prefix = `filter.pagination.${Date.now()}.${Math.random().toString(36).slice(2)}`;
+
+    const users = [
+      "driver",
+      "driver",
+      "driver",
+      "driver",
+      "driver",
+      "customer",
+      "admin"
+    ].map((role, index) => ({
+      firstName: "Usuario",
+      lastName: "FiltroPaginacion",
+      email: `${prefix}.${index}@ejemplo.com`,
+      password: "Test123456",
+      role
+    }));
+
+    const emails = users.map(user => user.email);
+
+    try {
+      await User.insertMany(users);
+
+      const total = await User.countDocuments({
+        role: "driver"
+      });
+
+      const firstPage = await request(app)
+        .get("/api/users?role=driver&page=1&limit=2");
+
+      const secondPage = await request(app)
+        .get("/api/users?role=driver&page=2&limit=2");
+
+      expect(firstPage.status).to.equal(200);
+      expect(secondPage.status).to.equal(200);
+
+      expect(firstPage.body.payload).to.have.lengthOf(2);
+      expect(secondPage.body.payload).to.have.lengthOf(2);
+
+      const firstPageIds = firstPage.body.payload.map(
+        user => user._id
+      );
+
+      firstPage.body.payload.forEach(user => {
+        expect(user.role).to.equal("driver");
+        expect(user).to.not.have.property("password");
+      });
+
+      secondPage.body.payload.forEach(user => {
+        expect(user.role).to.equal("driver");
+        expect(user).to.not.have.property("password");
+        expect(firstPageIds).to.not.include(user._id);
+      });
+
+      expect(firstPage.body.pagination).to.deep.equal({
+        total,
+        page: 1,
+        limit: 2,
+        totalPages: Math.ceil(total / 2)
+      });
+
+      expect(secondPage.body.pagination).to.deep.equal({
+        total,
+        page: 2,
+        limit: 2,
+        totalPages: Math.ceil(total / 2)
+      });
+
+    } finally {
+      await User.deleteMany({
+        email: { $in: emails }
+      });
+    }
+  });
+
+  
+  it("debería aceptar todos los roles válidos", async () => {
+    const validRoles = [
+      "admin",
+      "customer",
+      "driver",
+      "store"
+    ];
+
+    for (const role of validRoles) {
+      const response = await request(app)
+        .get(`/api/users?role=${role}`);
+
+      const total = await User.countDocuments({ role });
+
+      expect(response.status).to.equal(200);
+      expect(response.body.status).to.equal("success");
+      expect(response.body.payload).to.be.an("array");
+
+      expect(response.body.pagination.total).to.equal(total);
+
+      expect(response.body.payload).to.have.lengthOf(
+        Math.min(total, 10)
+      );
+
+      response.body.payload.forEach(user => {
+        expect(user.role).to.equal(role);
+      });
+    }
+  });
+
+  
+  it("debería rechazar roles inválidos", async () => {
+    const invalidRoles = [
+      "hola",
+      "superadmin",
+      "DRIVER",
+      "123"
+    ];
+
+    for (const role of invalidRoles) {
+      const response = await request(app)
+        .get(`/api/users?role=${role}`);
+
+      expect(response.status).to.equal(400);
+      expect(response.body.status).to.equal("error");
+      expect(response.body.code).to.equal("VALIDATION_ERROR");
+    }
+  });
+
+  
+  it("debería rechazar un rol vacío", async () => {
+    const response = await request(app)
+      .get("/api/users?role=");
+
+    expect(response.status).to.equal(400);
+    expect(response.body.status).to.equal("error");
+    expect(response.body.code).to.equal("VALIDATION_ERROR");
+  });
+
+  // TEST 24
+  it("debería rechazar filtros de rol repetidos", async () => {
+    const response = await request(app)
+      .get("/api/users?role=driver&role=admin");
+
+    expect(response.status).to.equal(400);
+    expect(response.body.status).to.equal("error");
+    expect(response.body.code).to.equal("VALIDATION_ERROR");
+  });
+
+ 
+  it("debería rechazar operadores NoSQL en el filtro de rol", async () => {
+    const invalidQueries = [
+      "role%5B%24ne%5D=admin",
+      "role%5B%24gt%5D=",
+      "role%5B%24regex%5D=.*"
+    ];
+
+    for (const query of invalidQueries) {
+      const response = await request(app)
+        .get(`/api/users?${query}`);
+
+      expect(response.status).to.equal(400);
+      expect(response.body.status).to.equal("error");
+      expect(response.body.code).to.equal("VALIDATION_ERROR");
+    }
+  });
 
 
+  it("debería devolver un array vacío si la página filtrada no tiene resultados", async () => {
+    const role = "driver";
+    const limit = 10;
+
+    const total = await User.countDocuments({ role });
+    const totalPages = Math.ceil(total / limit);
+    const page = totalPages + 1;
+
+    const response = await request(app)
+      .get(`/api/users?role=${role}&page=${page}&limit=${limit}`);
+
+    expect(response.status).to.equal(200);
+    expect(response.body.status).to.equal("success");
+    expect(response.body.payload).to.be.an("array").that.is.empty;
+
+    expect(response.body.pagination).to.deep.equal({
+      total,
+      page,
+      limit,
+      totalPages
+    });
+  });
+  
 });

@@ -1,10 +1,102 @@
-
 paths:
   /api/orders:
     get:
       tags: [Orders]
-      summary: Obtener todos los pedidos
-      description: Devuelve la lista de pedidos registrados.
+      summary: Obtener pedidos con filtros y paginación
+      description: |
+        Devuelve una lista paginada de pedidos registrados.
+
+        Permite filtrar pedidos mediante los parámetros opcionales
+        status, priority y customer.
+
+        Los filtros pueden utilizarse individualmente o combinarse
+        entre sí junto con los parámetros de paginación.
+
+        Si no se especifican filtros, se devuelven todos los pedidos
+        respetando la paginación.
+
+        Por defecto, devuelve la primera página con un máximo
+        de 10 pedidos.
+
+        El límite máximo permitido por solicitud es de 100 pedidos.
+
+        Los resultados se ordenan por ID de forma ascendente.
+
+        La cantidad total de registros y páginas se calcula
+        teniendo en cuenta los filtros aplicados.
+
+        Si los filtros o la página solicitada no contienen
+        resultados, se devuelve un array vacío.
+
+        Se incluyen los datos básicos del cliente y la entrega asociada,
+        cuando corresponda.
+
+        Las contraseñas de los clientes no se incluyen en la respuesta.
+
+      parameters:
+        - name: status
+          in: query
+          required: false
+          description: Filtrar pedidos por estado
+          schema:
+            type: string
+            enum:
+              - created
+              - assigned
+              - picked_up
+              - in_transit
+              - delivered
+              - cancelled
+          example: created
+
+        - name: priority
+          in: query
+          required: false
+          description: Filtrar pedidos por prioridad
+          schema:
+            type: string
+            enum:
+              - low
+              - normal
+              - high
+          example: high
+
+        - name: customer
+          in: query
+          required: false
+          description: |
+            Filtrar pedidos por ID del cliente.
+
+            Debe ser un ObjectId válido de MongoDB.
+
+            Si el identificador es válido pero no tiene pedidos
+            asociados, se devuelve un array vacío.
+          schema:
+            type: string
+            pattern: "^[a-fA-F0-9]{24}$"
+          example: "671a2b3c4d5e6f7890123456"
+
+        - name: page
+          in: query
+          required: false
+          description: Número de página solicitada
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+          example: 1
+
+        - name: limit
+          in: query
+          required: false
+          description: Cantidad máxima de pedidos por página
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 10
+          example: 10
+
       responses:
         "200":
           description: Pedidos obtenidos correctamente
@@ -14,11 +106,73 @@ paths:
                 allOf:
                   - $ref: "#/components/schemas/SuccessResponse"
                   - type: object
+                    required:
+                      - payload
+                      - pagination
                     properties:
                       payload:
                         type: array
                         items:
                           $ref: "#/components/schemas/Order"
+                      pagination:
+                        type: object
+                        required:
+                          - total
+                          - page
+                          - limit
+                          - totalPages
+                        properties:
+                          total:
+                            type: integer
+                            minimum: 0
+                            description: Cantidad total de pedidos que coinciden con los filtros aplicados
+                            example: 35
+                          page:
+                            type: integer
+                            minimum: 1
+                            description: Página solicitada
+                            example: 1
+                          limit:
+                            type: integer
+                            minimum: 1
+                            maximum: 100
+                            description: Cantidad máxima de pedidos por página
+                            example: 10
+                          totalPages:
+                            type: integer
+                            minimum: 0
+                            description: Cantidad total de páginas disponibles según los filtros aplicados
+                            example: 4
+
+        "400":
+          description: |
+            Parámetros de filtrado o paginación inválidos
+            (VALIDATION_ERROR).
+
+            Para la paginación no se permiten valores negativos,
+            cero, valores numéricos no enteros, valores no numéricos,
+            parámetros repetidos ni límites superiores a 100.
+
+            Para el filtro status solo se permiten los estados
+            definidos para los pedidos.
+
+            Para el filtro priority solo se permiten los valores
+            low, normal y high.
+
+            Para el filtro customer se requiere un ObjectId válido
+            de MongoDB de 24 caracteres hexadecimales.
+
+            No se permiten filtros vacíos, inválidos, repetidos,
+            arrays, objetos ni operadores NoSQL como valores
+            de los filtros.
+
+            Los valores de status y priority distinguen entre
+            mayúsculas y minúsculas.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
         "500":
           description: Error interno del servidor
           content:
