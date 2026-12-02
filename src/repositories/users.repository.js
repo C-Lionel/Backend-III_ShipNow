@@ -6,7 +6,7 @@ class UsersRepository {
 
     const [users, total] = await Promise.all([
       User.find(filter)
-        .select("-password")
+        .select("-password -documents -__v")
         .sort({ _id: 1 })
         .skip(skip)
         .limit(limit)

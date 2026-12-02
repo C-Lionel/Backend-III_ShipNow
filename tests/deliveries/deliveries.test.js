@@ -12,7 +12,8 @@ import Delivery from "../../src/models/delivery.model.js";
 import {
   USER_ROLES,
   DELIVERY_STATUS,
-  DELIVERY_PRIORITY
+  DELIVERY_PRIORITY,
+  DOCUMENT_TYPES
 } from "../../src/constants/index.js";
 
 describe("Deliveries API", () => {
@@ -1026,6 +1027,262 @@ describe("Deliveries API", () => {
       limit: 10,
       totalPages: 0
     });
+  });
+
+    // Tests de optimización de consultas
+
+  // TEST 35
+  it("debería excluir campos innecesarios del listado de entregas", async () => {
+    driver.documents.push({
+      originalName: "licencia.png",
+      fileName: "licencia-prueba.png",
+      mimeType: "image/png",
+      documentType: "driver_license",
+      size: 100,
+      path: "driver-licenses/licencia-prueba.png"
+    });
+
+    await driver.save();
+
+    const createResponse = await createDelivery({
+      order: order._id,
+      driver: driver._id
+    });
+
+    expect(createResponse.status).to.equal(201);
+
+    const deliveryId = createResponse.body.payload._id;
+
+    const delivery = await Delivery.findById(deliveryId);
+
+    delivery.proofs.push({
+      originalName: "comprobante.png",
+      fileName: "comprobante-prueba.png",
+      mimeType: "image/png",
+      documentType: DOCUMENT_TYPES.DELIVERY_PROOF,
+      size: 100,
+      path: "delivery-proofs/comprobante-prueba.png"
+    });
+
+    await delivery.save();
+
+    // Comprobamos que los campos existan en MongoDB.
+    const savedDelivery = await Delivery.findById(deliveryId);
+    const savedOrder = await Order.findById(order._id);
+    const savedDriver = await User.findById(driver._id);
+
+    expect(savedDelivery.proofs).to.have.lengthOf(1);
+    expect(savedDelivery.__v).to.be.a("number");
+    expect(savedOrder.__v).to.be.a("number");
+    expect(savedDriver.documents).to.have.lengthOf(1);
+    expect(savedDriver.password).to.be.a("string");
+
+    const response = await request(app)
+      .get(`/api/deliveries?driver=${driver._id}`);
+
+    expect(response.status).to.equal(200);
+    expect(response.body.status).to.equal("success");
+    expect(response.body.payload).to.have.lengthOf(1);
+
+    const listedDelivery = response.body.payload[0];
+
+    expect(listedDelivery._id).to.equal(deliveryId);
+    expect(listedDelivery).to.not.have.property("proofs");
+    expect(listedDelivery).to.not.have.property("__v");
+
+    // Verificamos la información del pedido.
+    expect(listedDelivery.order).to.be.an("object");
+
+    expect(listedDelivery.order._id).to.equal(
+      order._id.toString()
+    );
+
+    expect(listedDelivery.order).to.not.have.property("__v");
+
+    // Verificamos la información del repartidor.
+    expect(listedDelivery.driver).to.be.an("object");
+
+    expect(listedDelivery.driver._id).to.equal(
+      driver._id.toString()
+    );
+
+    expect(listedDelivery.driver.email).to.equal(driver.email);
+
+    expect(listedDelivery.driver).to.not.have.property("password");
+    expect(listedDelivery.driver).to.not.have.property("documents");
+    expect(listedDelivery.driver).to.not.have.property("__v");
+
+    // Verificamos que se conserve la información de la entrega.
+    expect(listedDelivery.status).to.equal(
+      DELIVERY_STATUS.ASSIGNED
+    );
+
+    expect(listedDelivery.priority).to.equal(
+      DELIVERY_PRIORITY.NORMAL
+    );
+  });
+
+
+  // TEST 36
+  it("debería conservar los comprobantes en la consulta individual de una entrega", async () => {
+    const createResponse = await createDelivery({
+      order: order._id,
+      driver: driver._id
+    });
+
+    expect(createResponse.status).to.equal(201);
+
+    const deliveryId = createResponse.body.payload._id;
+
+    const delivery = await Delivery.findById(deliveryId);
+
+    delivery.proofs.push({
+      originalName: "comprobante.png",
+      fileName: "comprobante-detalle.png",
+      mimeType: "image/png",
+      documentType: DOCUMENT_TYPES.DELIVERY_PROOF,
+      size: 100,
+      path: "delivery-proofs/comprobante-detalle.png"
+    });
+
+    await delivery.save();
+
+    const response = await request(app)
+      .get(`/api/deliveries/${deliveryId}`);
+
+    expect(response.status).to.equal(200);
+    expect(response.body.status).to.equal("success");
+
+    const returnedDelivery = response.body.payload;
+
+    expect(returnedDelivery._id).to.equal(deliveryId);
+
+    expect(returnedDelivery.order).to.be.an("object");
+
+    expect(returnedDelivery.order._id).to.equal(
+      order._id.toString()
+    );
+
+    expect(returnedDelivery.driver).to.be.an("object");
+
+    expect(returnedDelivery.driver._id).to.equal(
+      driver._id.toString()
+    );
+
+    expect(returnedDelivery.driver).to.not.have.property("password");
+
+    // Verificamos que el detalle conserve los comprobantes.
+    expect(returnedDelivery.proofs).to.be.an("array");
+    expect(returnedDelivery.proofs).to.have.lengthOf(1);
+
+    const proof = returnedDelivery.proofs[0];
+
+    expect(proof.originalName).to.equal("comprobante.png");
+    expect(proof.fileName).to.equal("comprobante-detalle.png");
+    expect(proof.mimeType).to.equal("image/png");
+    expect(proof.size).to.equal(100);
+
+    expect(proof.documentType).to.equal(
+      DOCUMENT_TYPES.DELIVERY_PROOF
+    );
+
+    expect(proof.path).to.equal(
+      "delivery-proofs/comprobante-detalle.png"
+    );
+  });
+
+
+  // TEST 37
+  it("debería ordenar las entregas ascendentemente por ID", async () => {
+    const fixtures = Array.from(
+      { length: 5 },
+      () => ({
+        driver: driver._id
+      })
+    );
+
+    await withExtraDeliveries(fixtures, async () => {
+      // Obtenemos el orden esperado directamente desde MongoDB.
+      const expectedDeliveries = await Delivery.find({
+        driver: driver._id
+      })
+        .sort({ _id: 1 })
+        .select("_id")
+        .lean();
+
+      const response = await request(app)
+        .get(`/api/deliveries?driver=${driver._id}&page=1&limit=5`);
+
+      expect(response.status).to.equal(200);
+      expect(response.body.status).to.equal("success");
+      expect(response.body.payload).to.have.lengthOf(5);
+
+      const returnedIds = response.body.payload.map(
+        delivery => delivery._id
+      );
+
+      const expectedIds = expectedDeliveries.map(
+        delivery => delivery._id.toString()
+      );
+
+      expect(returnedIds).to.deep.equal(expectedIds);
+
+      // Comprobamos el orden ascendente de los IDs.
+      expect(returnedIds).to.deep.equal(
+        [...returnedIds].sort()
+      );
+    });
+  });
+
+
+  // TEST 38
+  it("debería impedir entregas duplicadas mediante el índice único de MongoDB", async () => {
+    // Garantizamos que los índices del modelo estén creados.
+    await Delivery.init();
+
+    const createResponse = await createDelivery();
+
+    expect(createResponse.status).to.equal(201);
+
+    let duplicateError;
+
+    try {
+      // Intentamos crear una segunda entrega directamente
+      // en MongoDB, sin pasar por las validaciones del service.
+      try {
+        await Delivery.create({
+          order: order._id,
+          status: DELIVERY_STATUS.PENDING
+        });
+
+      } catch (error) {
+        duplicateError = error;
+      }
+
+      // MongoDB debe rechazar la clave duplicada.
+      expect(duplicateError).to.exist;
+      expect(duplicateError.code).to.equal(11000);
+
+      expect(duplicateError.keyPattern).to.deep.equal({
+        order: 1
+      });
+
+      // Comprobamos que exista una única entrega para el pedido.
+      const deliveries = await Delivery.find({
+        order: order._id
+      });
+
+      expect(deliveries).to.have.lengthOf(1);
+
+      expect(deliveries[0]._id.toString()).to.equal(
+        createResponse.body.payload._id
+      );
+
+    } finally {
+      await Delivery.deleteMany({
+        order: order._id
+      });
+    }
   });
 
 });

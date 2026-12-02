@@ -1,6 +1,5 @@
-
 import multer from "multer";
-import fs from "node:fs";
+import fs from "node:fs/promises";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
 
@@ -29,12 +28,14 @@ const ALLOWED_FILE_TYPES = Object.freeze({
 
 const MAX_FILE_SIZE = 5 * 1024 * 1024;
 
-// Crear carpetas automáticamente
-for (const folder of Object.values(UPLOAD_FOLDERS)) {
-  fs.mkdirSync(path.join(UPLOADS_DIR, folder), {
-    recursive: true
-  });
-}
+// Crear carpetas automáticamente de forma asincrónica
+await Promise.all(
+  Object.values(UPLOAD_FOLDERS).map((folder) =>
+    fs.mkdir(path.join(UPLOADS_DIR, folder), {
+      recursive: true
+    })
+  )
+);
 
 // Convertir una ruta absoluta en una ruta relativa a uploads
 export const getRelativeUploadPath = (absolutePath) => {
@@ -112,7 +113,7 @@ export const uploadDeliveryProof = createUpload(
 );
 
 // Mover un documento a su carpeta definitiva
-export const moveUserDocument = (file, documentType) => {
+export const moveUserDocument = async (file, documentType) => {
   const folder =
     documentType === DOCUMENT_TYPES.DRIVER_LICENSE
       ? UPLOAD_FOLDERS.DRIVER_LICENSES
@@ -124,7 +125,7 @@ export const moveUserDocument = (file, documentType) => {
     file.filename
   );
 
-  fs.renameSync(file.path, destination);
+  await fs.rename(file.path, destination);
 
   file.path = destination;
   file.destination = path.dirname(destination);

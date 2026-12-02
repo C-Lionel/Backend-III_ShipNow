@@ -27,7 +27,14 @@ paths:
         Si la página solicitada no contiene resultados,
         se devuelve un array vacío.
 
-        Las contraseñas no se incluyen en la respuesta.
+        Las contraseñas, los documentos asociados y el campo interno
+        de versionado (__v) no se incluyen en la respuesta del listado.
+
+        Esto permite reducir el tamaño de las respuestas y evitar
+        devolver información innecesaria.
+
+        Los documentos asociados pueden consultarse mediante
+        GET /api/users/{id}.
 
       parameters:
         - name: role
@@ -80,7 +87,7 @@ paths:
                       payload:
                         type: array
                         items:
-                          $ref: "#/components/schemas/User"
+                          $ref: "#/components/schemas/UserListItem"
                       pagination:
                         type: object
                         required:

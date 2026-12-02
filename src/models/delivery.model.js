@@ -1,4 +1,3 @@
-
 import mongoose from "mongoose";
 import {
   DELIVERY_STATUS,
@@ -77,6 +76,13 @@ const deliverySchema = new mongoose.Schema(
   },
   { timestamps: true }
 );
+
+// Índice único para garantizar una sola entrega por pedido.
+deliverySchema.index({ order: 1 }, { unique: true });
+
+// Índices compuestos para optimizar los filtros y el ordenamiento.
+deliverySchema.index({ driver: 1, _id: 1 });
+deliverySchema.index({ status: 1, _id: 1 });
 
 const Delivery = mongoose.model("Delivery", deliverySchema);
 

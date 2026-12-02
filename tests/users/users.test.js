@@ -750,5 +750,191 @@ it("debería impedir registrar un usuario con rol de administrador", async () =>
       totalPages
     });
   });
+
+    // Tests de optimización de consultas
+    
+  it("debería excluir campos innecesarios del listado de usuarios", async () => {
+    const email = `projection.${Date.now()}.${Math.random().toString(36).slice(2)}@ejemplo.com`;
+
+    try {
+      const user = await User.create({
+        firstName: "Usuario",
+        lastName: "Proyeccion",
+        email,
+        password: "Test123456",
+        role: "customer",
+        documents: [
+          {
+            originalName: "documento.png",
+            fileName: "documento-prueba.png",
+            mimeType: "image/png",
+            documentType: "user_document",
+            size: 100,
+            path: "user-documents/documento-prueba.png"
+          }
+        ]
+      });
+
+      // Comprobamos que los campos existan en MongoDB.
+      const savedUser = await User.findById(user._id);
+
+      expect(savedUser.password).to.be.a("string");
+      expect(savedUser.documents).to.have.lengthOf(1);
+      expect(savedUser.__v).to.be.a("number");
+
+      const total = await User.countDocuments({
+        role: "customer"
+      });
+
+      let listedUser;
+
+      // Buscamos al usuario recorriendo las páginas necesarias.
+      for (let page = 1; page <= Math.ceil(total / 100); page++) {
+        const response = await request(app)
+          .get(`/api/users?role=customer&page=${page}&limit=100`);
+
+        expect(response.status).to.equal(200);
+        expect(response.body.status).to.equal("success");
+        expect(response.body.payload).to.be.an("array");
+
+        response.body.payload.forEach(user => {
+          expect(user).to.not.have.property("password");
+          expect(user).to.not.have.property("documents");
+          expect(user).to.not.have.property("__v");
+        });
+
+        listedUser = response.body.payload.find(
+          item => item._id === user._id.toString()
+        );
+
+        if (listedUser) {
+          break;
+        }
+      }
+
+      // Verificamos que el usuario creado aparezca en el listado.
+      expect(listedUser).to.exist;
+      expect(listedUser.email).to.equal(email);
+      expect(listedUser.firstName).to.equal("Usuario");
+      expect(listedUser.role).to.equal("customer");
+
+    } finally {
+      await User.deleteMany({ email });
+    }
+  });
+
+
+  it("debería conservar los documentos en la consulta individual de un usuario", async () => {
+    const email = `detail.${Date.now()}.${Math.random().toString(36).slice(2)}@ejemplo.com`;
+
+    try {
+      const user = await User.create({
+        firstName: "Usuario",
+        lastName: "Detalle",
+        email,
+        password: "Test123456",
+        role: "customer",
+        documents: [
+          {
+            originalName: "documento.png",
+            fileName: "documento-detalle.png",
+            mimeType: "image/png",
+            documentType: "user_document",
+            size: 100,
+            path: "user-documents/documento-detalle.png"
+          }
+        ]
+      });
+
+      const response = await request(app)
+        .get(`/api/users/${user._id}`);
+
+      expect(response.status).to.equal(200);
+      expect(response.body.status).to.equal("success");
+
+      const returnedUser = response.body.payload;
+
+      expect(returnedUser._id).to.equal(
+        user._id.toString()
+      );
+
+      expect(returnedUser.email).to.equal(email);
+      expect(returnedUser).to.not.have.property("password");
+
+      // Verificamos que el detalle conserve los documentos.
+      expect(returnedUser.documents).to.be.an("array");
+      expect(returnedUser.documents).to.have.lengthOf(1);
+
+      const document = returnedUser.documents[0];
+
+      expect(document.originalName).to.equal("documento.png");
+      expect(document.fileName).to.equal("documento-detalle.png");
+      expect(document.documentType).to.equal("user_document");
+      expect(document.mimeType).to.equal("image/png");
+      expect(document.size).to.equal(100);
+
+      expect(document.path).to.equal(
+        "user-documents/documento-detalle.png"
+      );
+
+    } finally {
+      await User.deleteMany({ email });
+    }
+  });
+
+
+  it("debería ordenar los usuarios ascendentemente por ID", async () => {
+    const prefix = `sorting.${Date.now()}.${Math.random().toString(36).slice(2)}`;
+
+    const users = Array.from({ length: 5 }, (_, index) => ({
+      firstName: "Usuario",
+      lastName: "Ordenamiento",
+      email: `${prefix}.${index}@ejemplo.com`,
+      password: "Test123456",
+      role: "customer"
+    }));
+
+    const emails = users.map(user => user.email);
+
+    try {
+      await User.insertMany(users);
+
+      // Obtenemos el orden esperado directamente desde MongoDB.
+      const expectedUsers = await User.find({
+        role: "customer"
+      })
+        .sort({ _id: 1 })
+        .limit(5)
+        .select("_id")
+        .lean();
+
+      const response = await request(app)
+        .get("/api/users?role=customer&page=1&limit=5");
+
+      expect(response.status).to.equal(200);
+      expect(response.body.status).to.equal("success");
+      expect(response.body.payload).to.have.lengthOf(5);
+
+      const returnedIds = response.body.payload.map(
+        user => user._id
+      );
+
+      const expectedIds = expectedUsers.map(
+        user => user._id.toString()
+      );
+
+      expect(returnedIds).to.deep.equal(expectedIds);
+
+      // Comprobamos también el orden ascendente de los IDs.
+      expect(returnedIds).to.deep.equal(
+        [...returnedIds].sort()
+      );
+
+    } finally {
+      await User.deleteMany({
+        email: { $in: emails }
+      });
+    }
+  });
   
 });

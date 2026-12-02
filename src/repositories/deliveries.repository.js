@@ -6,10 +6,11 @@ class DeliveriesRepository {
 
     const [deliveries, total] = await Promise.all([
       Delivery.find(filter)
+        .select("-proofs -__v")
         .sort({ _id: 1 })
         .skip(skip)
         .limit(limit)
-        .populate("order")
+        .populate("order", "-__v")
         .populate("driver", "firstName lastName email role")
         .lean(),
 

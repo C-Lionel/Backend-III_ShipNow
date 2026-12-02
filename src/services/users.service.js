@@ -157,7 +157,7 @@ class UsersService {
         throw new AppError(ErrorDictionary.USER_NOT_FOUND);
       }
 
-      moveUserDocument(file, documentType);
+      await moveUserDocument(file, documentType);
 
       // Guardar la ruta relativa a uploads para garantizar portabilidad.
       const document = {

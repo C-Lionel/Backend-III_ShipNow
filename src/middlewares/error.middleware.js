@@ -1,4 +1,3 @@
-
 import multer from "multer";
 
 import AppError from "../utils/errors.js";
@@ -21,6 +20,11 @@ const errorMiddleware = (err, req, res, next) => {
   // Errores de MongoDB
   if (err.name === "CastError") {
     err = new AppError(ErrorDictionary.INVALID_ID);
+  }
+
+  // Error de clave duplicada en entregas
+  if (err.code === 11000 && err.keyPattern?.order === 1) {
+    err = new AppError(ErrorDictionary.DELIVERY_ALREADY_EXISTS);
   }
 
   // JSON inválido

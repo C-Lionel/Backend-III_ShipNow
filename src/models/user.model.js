@@ -1,4 +1,3 @@
-
 import mongoose from "mongoose";
 import { USER_ROLES } from "../constants/index.js";
 
@@ -73,6 +72,9 @@ const userSchema = new mongoose.Schema(
     timestamps: true
   }
 );
+
+// Índice compuesto para optimizar el filtrado por rol y el ordenamiento.
+userSchema.index({ role: 1, _id: 1 });
 
 const User = mongoose.model("User", userSchema);
 

@@ -1,4 +1,3 @@
-
 import mongoose from "mongoose";
 import {
   ORDER_STATUS,
@@ -73,6 +72,10 @@ const orderSchema = new mongoose.Schema(
   },
   { timestamps: true }
 );
+
+// Índices compuestos para optimizar los filtros y el ordenamiento.
+orderSchema.index({ customer: 1, _id: 1 });
+orderSchema.index({ status: 1, _id: 1 });
 
 const Order = mongoose.model("Order", orderSchema);
 

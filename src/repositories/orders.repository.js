@@ -7,11 +7,12 @@ class OrdersRepository {
 
     const [orders, total] = await Promise.all([
       Order.find(filter)
+        .select("-__v")
         .sort({ _id: 1 })
         .skip(skip)
         .limit(limit)
         .populate("customer", "firstName lastName email")
-        .populate("delivery")
+        .populate("delivery", "-proofs -__v")
         .lean(),
 
       Order.countDocuments(filter)

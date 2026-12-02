@@ -28,10 +28,21 @@ paths:
         Si los filtros o la página solicitada no contienen
         resultados, se devuelve un array vacío.
 
-        Se incluyen los datos básicos del cliente y la entrega asociada,
-        cuando corresponda.
+        Se incluyen los datos básicos del cliente y la información
+        resumida de la entrega asociada, cuando corresponda.
 
-        Las contraseñas de los clientes no se incluyen en la respuesta.
+        Si el pedido no tiene una entrega asociada, el campo
+        delivery se devuelve como null.
+
+        Las contraseñas de los clientes, los comprobantes de
+        las entregas y los campos internos de versionado (__v)
+        no se incluyen en la respuesta del listado.
+
+        Esto permite reducir el tamaño de las respuestas y evitar
+        devolver información innecesaria.
+
+        Los comprobantes de la entrega asociada pueden consultarse
+        mediante GET /api/orders/{id}.
 
       parameters:
         - name: status
@@ -113,7 +124,7 @@ paths:
                       payload:
                         type: array
                         items:
-                          $ref: "#/components/schemas/Order"
+                          $ref: "#/components/schemas/OrderListItem"
                       pagination:
                         type: object
                         required:
@@ -260,6 +271,20 @@ paths:
     get:
       tags: [Orders]
       summary: Obtener pedido por ID
+      description: |
+        Devuelve la información detallada de un pedido registrado.
+
+        Incluye los datos básicos del cliente y la información
+        de la entrega asociada mediante populate.
+
+        A diferencia del listado paginado, esta consulta incluye
+        los comprobantes asociados a la entrega y los campos
+        internos de versionado (__v) del pedido y de la entrega.
+
+        Si el pedido no tiene una entrega asociada, el campo
+        delivery se devuelve como null.
+
+        No se incluyen las contraseñas de los clientes.
       responses:
         "200":
           description: Pedido encontrado
@@ -271,7 +296,7 @@ paths:
                   - type: object
                     properties:
                       payload:
-                        $ref: "#/components/schemas/Order"
+                        $ref: "#/components/schemas/OrderDetail"
         "400":
           description: Identificador inválido (INVALID_ID)
           content:

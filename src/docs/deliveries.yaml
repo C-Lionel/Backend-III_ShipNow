@@ -31,8 +31,21 @@ paths:
         Se incluyen los datos del pedido asociado y los datos
         básicos del repartidor, cuando corresponda.
 
-        Las contraseñas de los repartidores no se incluyen
-        en la respuesta.
+        Si la entrega no tiene un repartidor asignado, el campo
+        driver se devuelve como null.
+
+        Las contraseñas y los documentos de los repartidores
+        no se incluyen en la respuesta.
+
+        Tampoco se incluyen los comprobantes de entrega ni los
+        campos internos de versionado (__v) de la entrega y
+        del pedido asociado.
+
+        Esto permite reducir el tamaño de las respuestas y evitar
+        devolver información innecesaria.
+
+        Los comprobantes pueden consultarse mediante
+        GET /api/deliveries/{id}.
 
       parameters:
         - name: status
@@ -112,7 +125,7 @@ paths:
                       payload:
                         type: array
                         items:
-                          $ref: "#/components/schemas/Delivery"
+                          $ref: "#/components/schemas/DeliveryListItem"
                       pagination:
                         type: object
                         required:
@@ -264,6 +277,24 @@ paths:
     get:
       tags: [Deliveries]
       summary: Obtener entrega por ID
+      description: |
+        Devuelve la información detallada de una entrega registrada.
+
+        Incluye los datos del pedido asociado y los datos básicos
+        del repartidor mediante populate.
+
+        A diferencia del listado paginado, esta consulta incluye
+        los comprobantes asociados a la entrega y los campos
+        internos de versionado (__v) de la entrega y del pedido.
+
+        Si la entrega no tiene un repartidor asignado, el campo
+        driver se devuelve como null.
+
+        Si el pedido referenciado no existe, el campo order
+        se devuelve como null.
+
+        No se incluyen las contraseñas ni los documentos
+        asociados al repartidor.
       responses:
         "200":
           description: Entrega encontrada
@@ -275,7 +306,7 @@ paths:
                   - type: object
                     properties:
                       payload:
-                        $ref: "#/components/schemas/Delivery"
+                        $ref: "#/components/schemas/DeliveryPopulatedDetail"
         "400":
           description: ID inválido (INVALID_DELIVERY_ID)
           content:
