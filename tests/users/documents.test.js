@@ -64,7 +64,8 @@ describe("Users - Document Upload API", function () {
 
     await User.deleteOne({ _id: userId });
   });
-
+  
+  // TEST 1
   it("debería subir un documento de usuario correctamente", async function () {
     const response = await request(app)
       .post(`/api/users/${userId}/documents`)
@@ -104,6 +105,7 @@ describe("Users - Document Upload API", function () {
     expect(fileStats.isFile()).to.equal(true);
   });
 
+  // TEST 2
   it("debería subir una licencia de conducir correctamente", async function () {
     const response = await request(app)
       .post(`/api/users/${userId}/documents`)
@@ -142,6 +144,7 @@ describe("Users - Document Upload API", function () {
     expect(fileStats.isFile()).to.equal(true);
   });
 
+  // TEST 3
   it("debería rechazar una carga sin archivo", async function () {
     const response = await request(app)
       .post(`/api/users/${userId}/documents`)
@@ -152,6 +155,7 @@ describe("Users - Document Upload API", function () {
     expect(response.body.code).to.equal("FILE_REQUIRED");
   });
 
+  // TEST 4
   it("debería rechazar un tipo de documento inválido", async function () {
     const response = await request(app)
       .post(`/api/users/${userId}/documents`)
@@ -163,6 +167,7 @@ describe("Users - Document Upload API", function () {
     expect(response.body.code).to.equal("INVALID_DOCUMENT_TYPE");
   });
 
+  // TEST 5
   it("debería rechazar archivos con formato no permitido", async function () {
     const response = await request(app)
       .post(`/api/users/${userId}/documents`)
@@ -178,6 +183,7 @@ describe("Users - Document Upload API", function () {
     expect(response.body.code).to.equal("INVALID_FILE_TYPE");
   });
 
+  // TEST 6
   it("debería rechazar archivos superiores a 5 MB", async function () {
     const largeFile = Buffer.alloc(
       5 * 1024 * 1024 + 1024,
@@ -194,6 +200,7 @@ describe("Users - Document Upload API", function () {
     expect(response.body.code).to.equal("FILE_TOO_LARGE");
   });
 
+  // TEST 7
   it("debería devolver 404 si el usuario no existe", async function () {
     const nonexistentUserId = "507f1f77bcf86cd799439011";
 
@@ -207,6 +214,7 @@ describe("Users - Document Upload API", function () {
     expect(response.body.code).to.equal("USER_NOT_FOUND");
   });
 
+  // TEST 8
   it("debería rechazar un nombre de campo incorrecto", async function () {
     const response = await request(app)
       .post(`/api/users/${userId}/documents`)
@@ -218,6 +226,7 @@ describe("Users - Document Upload API", function () {
     expect(response.body.code).to.equal("INVALID_FILE_FIELD");
   });
 
+  // TEST 9
   it("debería rechazar un ID de usuario inválido", async function () {
     const response = await request(app)
       .post("/api/users/id-invalido/documents")
@@ -229,6 +238,7 @@ describe("Users - Document Upload API", function () {
     expect(response.body.code).to.equal("INVALID_ID");
   });
 
+  // TEST 10
   it("debería impedir modificar documentos mediante PUT", async function () {
     const userBefore = await User.findById(userId);
 
@@ -255,7 +265,7 @@ describe("Users - Document Upload API", function () {
     ).to.deep.equal(originalDocuments);
   });
 
-
+  // TEST 11
   it("debería aceptar archivos con extensiones en mayúsculas", async function () {
     const response = await request(app)
       .post(`/api/users/${userId}/documents`)

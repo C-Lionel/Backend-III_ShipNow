@@ -2,177 +2,447 @@
 
 API backend de ShipNow desarrollada con Node.js, Express y MongoDB.
 
-El proyecto utiliza una arquitectura por capas para separar las responsabilidades de acceso HTTP, lógica de negocio y persistencia de datos.
+El proyecto representa un sistema de gestión logística que permite administrar usuarios, pedidos, entregas, documentos y comprobantes.
+
+La aplicación utiliza una arquitectura por capas para separar las responsabilidades de acceso HTTP, lógica de negocio y persistencia de datos.
+
+El proyecto incorpora manejo centralizado de errores, logging, documentación interactiva, testing automatizado, carga de archivos, optimización de consultas y ejecución mediante Docker.
+
+## Estado actual del proyecto
+
+| Característica | Estado |
+|---|---|
+| Arquitectura por capas | Implementada |
+| Gestión de usuarios | Implementada |
+| Gestión de pedidos | Implementada |
+| Gestión de entregas | Implementada |
+| Generación de mocks | Implementada |
+| Seed transaccional | Implementado |
+| Manejo centralizado de errores | Implementado |
+| Logging con Winston | Implementado |
+| Documentación Swagger | Implementada |
+| Testing automatizado | 206 pruebas aprobadas |
+| Carga de archivos con Multer | Implementada |
+| Paginación y filtros | Implementados |
+| Optimización de consultas | Implementada |
+| Índices de MongoDB | Implementados |
+| Configuración por entornos | Implementada |
+| Health Check | Implementado |
+| Docker | Implementado y verificado |
+
+**Entrega actual:** Pre-entrega Módulo 8 — Performance, escalabilidad y Docker.
+
+---
+
+## Índice
+
+- [Módulos desarrollados](#módulos-desarrollados)
+- [Tecnologías](#tecnologías)
+- [Arquitectura](#arquitectura)
+- [Estructura del proyecto](#estructura-del-proyecto)
+- [Requisitos](#requisitos)
+- [Instalación](#instalación)
+- [Configuración de entornos](#configuración-de-entornos)
+- [Ejecución](#ejecución)
+- [Health Check](#health-check)
+- [Endpoints](#endpoints)
+- [Constantes del dominio](#constantes-del-dominio)
+- [Mocks y Seed](#mocks-y-seed)
+- [Manejo centralizado de errores](#manejo-centralizado-de-errores)
+- [Logging y monitoreo](#logging-y-monitoreo)
+- [Documentación Swagger](#documentación-swagger)
+- [Testing automatizado](#testing-automatizado)
+- [Carga de archivos con Multer](#carga-de-archivos-con-multer)
+- [Performance y escalabilidad](#performance-y-escalabilidad)
+- [Validaciones y protección de datos](#validaciones-y-protección-de-datos)
+- [Docker](#docker)
+- [Verificaciones realizadas en Docker](#verificaciones-realizadas-en-docker)
+- [Revisión de seguridad de dependencias e imágenes](#revisión-de-seguridad-de-dependencias-e-imágenes)
+- [Exclusión de archivos](#exclusión-de-archivos)
+- [Scripts y comandos disponibles](#scripts-y-comandos-disponibles)
+- [Consideraciones y mejoras futuras](#consideraciones-y-mejoras-futuras)
+- [Información de la entrega](#información-de-la-entrega)
+
+---
 
 ## Módulos desarrollados
 
-- **Módulo 1:** Gestión de usuarios y estructura inicial del proyecto.
-- **Módulo 2:** Gestión de pedidos, entregas, generación de Mocks y carga de datos mediante Seed.
-- **Módulo 3:** Manejo centralizado de errores mediante `AppError`, `ErrorDictionary` y middleware global.
-- **Módulo 4:** Logging centralizado con Winston y rotación automática de archivos.
-- **Módulo 5:** Documentación interactiva mediante Swagger UI y OpenAPI 3.0.0.
-- **Módulo 6:** Testing automatizado mediante Mocha, Chai y Supertest.
-- **Módulo 7:** Carga de archivos mediante Multer, validación de documentos, almacenamiento local, persistencia de metadatos y rutas relativas para garantizar la portabilidad del almacenamiento.
+### Módulo 1 — Estructura profesional del proyecto
+
+- Organización del proyecto mediante arquitectura por capas.
+- Separación de responsabilidades.
+- Configuración inicial de Express y MongoDB.
+- Gestión de usuarios.
+- Centralización de constantes.
+
+### Módulo 2 — Mocking y generación de datos
+
+- Gestión de pedidos y entregas.
+- Generación de usuarios y repartidores simulados.
+- Generación de pedidos y entregas relacionados.
+- Seed de datos en MongoDB.
+- Utilización de transacciones para la carga de datos simulados.
+
+### Módulo 3 — Manejo de errores
+
+- Clase personalizada `AppError`.
+- Diccionario centralizado de errores.
+- Middleware global de errores.
+- Respuestas HTTP consistentes.
+- Integración con errores de Express, Mongoose y Multer.
+
+### Módulo 4 — Logging
+
+- Implementación de Winston.
+- Niveles personalizados de logging.
+- Rotación automática de archivos.
+- Registro de eventos y errores.
+- Configuración diferenciada según el entorno.
+
+### Módulo 5 — Documentación
+
+- Swagger UI.
+- OpenAPI 3.0.0.
+- Documentación mediante archivos YAML.
+- Esquemas reutilizables.
+- Ejemplos de solicitudes y respuestas.
+
+### Módulo 6 — Testing automatizado
+
+- Mocha.
+- Chai.
+- Supertest.
+- MongoDB temporal mediante `mongodb-memory-server`.
+- Separación de la base de datos de testing.
+- Verificación automatizada de endpoints y reglas de negocio.
+
+### Módulo 7 — Carga de archivos
+
+- Implementación de Multer.
+- Documentos de usuarios.
+- Licencias de conducir.
+- Comprobantes de entregas.
+- Validación de formatos y tamaños.
+- Almacenamiento local organizado.
+- Persistencia de metadatos en MongoDB.
+- Rutas relativas y portables.
+- Limpieza de archivos ante errores.
+
+### Módulo 8 — Performance, escalabilidad y Docker
+
+- Paginación de listados.
+- Filtros de búsqueda.
+- Validación centralizada de parámetros.
+- Optimización de consultas mediante `lean()`.
+- Consultas independientes mediante `Promise.all()`.
+- Selección de campos mediante proyecciones.
+- Optimización de relaciones mediante `populate()`.
+- Incorporación de índices de MongoDB.
+- Reducción del tamaño de las respuestas.
+- Operaciones asincrónicas sobre el sistema de archivos.
+- Actualizaciones atómicas de documentos y comprobantes.
+- Protección de campos internos.
+- Configuración centralizada de variables de entorno.
+- Restricción de endpoints internos en producción.
+- Health Check.
+- Optimización de logs.
+- Dockerfile de producción.
+- Exclusión de archivos mediante `.dockerignore`.
+- Construcción y ejecución de la imagen de Docker.
+- Verificación de la API dentro de un contenedor.
+- Ampliación de la suite hasta alcanzar 206 tests aprobados.
+- Revisión de dependencias mediante npm audit y de imágenes mediante Docker Scout.
+- Actualización de dependencias y migración a Debian 13 Trixie Slim.
+
+---
 
 ## Tecnologías
+
+### Backend
 
 - Node.js
 - Express
 - MongoDB
 - Mongoose
+- JavaScript ES Modules
 - dotenv
-- Nodemon
+- cors
 - bcryptjs
+
+### Desarrollo
+
+- Nodemon
+- npm
+
+### Logging
+
 - Winston
 - winston-daily-rotate-file
+
+### Documentación
+
 - swagger-jsdoc
 - swagger-ui-express
 - YAML
 - OpenAPI 3.0.0
+
+### Testing
+
 - Mocha
 - Chai
 - Supertest
 - cross-env
 - mongodb-memory-server
+
+### Almacenamiento
+
 - Multer
+- Node.js File System
+- UUID
+
+### Contenedores
+
+- Docker
+- Docker Desktop
+- Docker Scout (análisis de seguridad)
+- Imagen oficial de Node.js 24 LTS
+- Debian 13 Trixie Slim
+
+---
 
 ## Arquitectura
 
 La aplicación utiliza una arquitectura por capas:
 
 ```text
-Route
-  ↓
-Controller
-  ↓
-Service
-  ↓
-Repository
-  ↓
-Model
-  ↓
-MongoDB
+HTTP Request
+     |
+     v
+   Route
+     |
+     v
+ Middlewares
+     |
+     v
+ Controller
+     |
+     v
+   Service
+     |
+     v
+ Repository
+     |
+     v
+    Model
+     |
+     v
+   MongoDB
 ```
 
-### Controller
+El middleware global de errores procesa los errores derivados desde las diferentes capas.
 
-Recibe las solicitudes HTTP, invoca los Services y devuelve las respuestas correspondientes.
+### Routes
 
-Cuando ocurre un error, lo deriva al middleware global mediante `next(error)`.
+Definen los endpoints HTTP y establecen los middlewares y controllers correspondientes.
 
-### Service
+### Controllers
 
-Contiene las reglas de negocio de la aplicación.
+Reciben las solicitudes HTTP, invocan los Services y devuelven las respuestas correspondientes.
+
+Responsabilidades:
+
+- Obtener parámetros de ruta.
+- Obtener parámetros de consulta.
+- Obtener los datos del body.
+- Invocar los servicios.
+- Construir las respuestas HTTP.
+- Derivar errores mediante `next(error)`.
+
+Los controllers no concentran las reglas de negocio ni las consultas directas a MongoDB.
+
+### Services
+
+Contienen las reglas de negocio de la aplicación.
 
 Entre sus responsabilidades se encuentran:
 
 - Validar los datos recibidos.
+- Validar identificadores de MongoDB.
+- Validar parámetros de paginación.
+- Validar filtros de búsqueda.
+- Controlar los campos permitidos.
 - Verificar la existencia de usuarios y pedidos.
 - Controlar los roles permitidos.
-- Aplicar bcrypt a las contraseñas.
-- Calcular los importes de los pedidos.
+- Normalizar emails.
+- Hashear contraseñas mediante bcrypt.
+- Calcular importes de pedidos.
 - Evitar entregas duplicadas.
 - Generar datos simulados.
 - Lanzar errores personalizados mediante `AppError`.
 - Registrar eventos mediante Winston.
-- Validar y registrar documentos asociados a usuarios.
-- Registrar comprobantes asociados a entregas.
-- Persistir metadatos de archivos en MongoDB.
-- Almacenar rutas relativas al directorio `uploads/`.
-- Impedir la modificación directa de los arreglos de documentos y comprobantes mediante PUT.
-- Intentar eliminar los archivos físicos cuando falla una operación de carga.
+- Validar documentos y comprobantes.
+- Persistir metadatos de archivos.
+- Proteger propiedades internas.
+- Intentar eliminar archivos físicos cuando falla una operación de carga.
 
-### Repository
+### Repositories
 
-Encapsula las operaciones de acceso a MongoDB mediante Mongoose.
+Encapsulan las operaciones de acceso a MongoDB mediante Mongoose.
 
-Permite consultar, crear, actualizar y eliminar documentos, manteniendo separada la lógica de persistencia.
+Responsabilidades:
+
+- Consultar documentos.
+- Crear documentos.
+- Actualizar documentos.
+- Eliminar documentos.
+- Aplicar filtros.
+- Aplicar paginación.
+- Ordenar resultados.
+- Seleccionar campos.
+- Resolver relaciones mediante `populate()`.
+- Ejecutar actualizaciones atómicas.
+
+Esta separación permite modificar estrategias de persistencia sin trasladar las consultas a los controllers.
+
+### Models
+
+Definen los esquemas de Mongoose, sus propiedades, validaciones, relaciones e índices.
+
+Los modelos principales del dominio son:
+
+- `User`
+- `Order`
+- `Delivery`
 
 ### Middlewares
 
-Los middlewares permiten incorporar funcionalidades transversales a las solicitudes HTTP.
+Permiten incorporar funcionalidades transversales a las solicitudes HTTP.
 
-Entre ellos se encuentran:
+Entre ellas:
 
 - Manejo centralizado de errores.
 - Procesamiento de archivos mediante Multer.
 - Validación de tipos y tamaños de archivos.
-- Creación automática de directorios de almacenamiento.
-- Normalización de extensiones de archivos.
+- Validación previa de recursos asociados a cargas.
+- Creación automática de directorios.
+- Normalización de extensiones.
 - Conversión y resolución de rutas de almacenamiento.
+
+### Utils
+
+Contienen funcionalidades reutilizables, como:
+
+- Errores personalizados.
+- Diccionario de errores.
+- Configuración de Winston.
+- Validaciones compartidas.
+
+---
 
 ## Estructura del proyecto
 
 ```text
-src/
-├── config/
-│   └── swagger.config.js
-├── constants/
-│   └── index.js
-├── controllers/
-├── docs/
-│   ├── schemas.yaml
-│   ├── users.yaml
-│   ├── orders.yaml
-│   ├── deliveries.yaml
-│   ├── mocks.yaml
-│   └── logger.yaml
-├── middlewares/
-│   ├── error.middleware.js
-│   └── upload.middleware.js
-├── mocks/
-├── models/
-├── repositories/
-├── routes/
-├── services/
-├── utils/
-│   ├── errors.js
-│   ├── errorDictionary.js
-│   └── logger.js
-├── app.js
-└── server.js
-
-tests/
-├── config/
-│   └── test.setup.js
-├── users/
-│   ├── users.test.js
-│   └── documents.test.js
-├── orders/
-│   └── orders.test.js
-├── deliveries/
-│   ├── deliveries.test.js
-│   └── proofs.test.js
-├── mocks/
-│   └── mocks.test.js
-├── logger/
-│   └── logger.test.js
-└── swagger/
-    └── swagger.test.js
-
-uploads/
-├── temp/
-├── user-documents/
-├── driver-licenses/
-└── delivery-proofs/
-
-logs/
+Backend-III_ShipNow/
+├── src/
+│   ├── config/
+│   │   ├── config.js
+│   │   └── swagger.config.js
+│   ├── constants/
+│   │   └── index.js
+│   ├── controllers/
+│   ├── docs/
+│   │   ├── schemas.yaml
+│   │   ├── users.yaml
+│   │   ├── orders.yaml
+│   │   ├── deliveries.yaml
+│   │   ├── mocks.yaml
+│   │   ├── logger.yaml
+│   │   └── health.yaml
+│   ├── middlewares/
+│   │   ├── error.middleware.js
+│   │   └── upload.middleware.js
+│   ├── mocks/
+│   ├── models/
+│   │   ├── user.model.js
+│   │   ├── order.model.js
+│   │   └── delivery.model.js
+│   ├── repositories/
+│   ├── routes/
+│   ├── services/
+│   ├── utils/
+│   │   ├── errors.js
+│   │   ├── errorDictionary.js
+│   │   ├── logger.js
+│   │   └── Validaciones reutilizables
+│   ├── app.js
+│   └── server.js
+├── tests/
+│   ├── config/
+│   ├── users/
+│   ├── orders/
+│   ├── deliveries/
+│   ├── mocks/
+│   ├── logger/
+│   ├── swagger/
+│   └── middlewares/
+├── uploads/
+│   ├── temp/
+│   ├── user-documents/
+│   ├── driver-licenses/
+│   └── delivery-proofs/
+├── logs/
+├── .env.example
+├── .env.test.example
+├── .gitignore
+├── .dockerignore
+├── Dockerfile
+├── package.json
+├── package-lock.json
+└── README.md
 ```
 
-Las carpetas `uploads/` y `logs/` contienen archivos generados durante la ejecución y están excluidas del repositorio mediante `.gitignore`.
+Las carpetas `uploads/` y `logs/` contienen archivos generados durante la ejecución.
 
-Los directorios de almacenamiento de archivos se crean automáticamente al inicializar el middleware de carga.
+No forman parte del repositorio y se encuentran excluidas mediante `.gitignore` y `.dockerignore`.
+
+Los directorios necesarios se crean automáticamente durante la inicialización de la aplicación.
+
+La estructura anterior representa los principales componentes del proyecto y no enumera todos los archivos individuales.
+
+---
 
 ## Requisitos
 
-- Node.js en una versión LTS compatible con las dependencias del proyecto.
-- Se recomienda utilizar Node.js 24 LTS.
+### Ejecución local
+
+- Node.js compatible con las dependencias del proyecto.
+- Se recomienda Node.js 24 LTS.
 - npm.
-- MongoDB local o MongoDB Atlas para ejecutar la aplicación.
+- MongoDB local o MongoDB Atlas.
 
-Para ejecutar el Seed con transacciones, MongoDB debe admitir transacciones, por ejemplo mediante un replica set o un clúster compatible de MongoDB Atlas.
+Para ejecutar el Seed transaccional, MongoDB debe admitir transacciones, por ejemplo mediante un replica set o un clúster compatible de MongoDB Atlas.
 
-Los tests utilizan una instancia temporal de MongoDB mediante `mongodb-memory-server`.
+### Testing
+
+- Node.js.
+- npm.
+- Dependencias de desarrollo instaladas.
+- Conexión a Internet durante la descarga inicial del ejecutable de MongoDB, si todavía no se encuentra disponible localmente.
+
+No se requiere una cuenta de MongoDB Atlas para ejecutar los tests.
+
+### Ejecución mediante Docker
+
+- Docker Engine o Docker Desktop.
+- Motor de Docker iniciado.
+- Acceso a una instancia de MongoDB.
+- Archivo `.env` configurado externamente.
+
+En Windows se puede utilizar Docker Desktop con WSL 2.
+
+No es necesario instalar Node.js ni npm en el sistema anfitrión para ejecutar la imagen de producción de ShipNow.
+
+---
 
 ## Instalación
 
@@ -188,23 +458,35 @@ Ingresar al proyecto:
 cd Backend-III_ShipNow
 ```
 
-Instalar todas las dependencias, incluyendo las dependencias de desarrollo:
-
-```bash
-npm install --include=dev
-```
-
-También es posible realizar una instalación limpia utilizando las versiones registradas en `package-lock.json`:
+Realizar una instalación limpia de las dependencias:
 
 ```bash
 npm ci --include=dev
 ```
 
-Esta última opción es la recomendada para reproducir el entorno del proyecto en una computadora nueva.
+Este comando utiliza las versiones registradas en `package-lock.json`.
 
-Las dependencias de desarrollo son necesarias para ejecutar la suite de testing.
+También es posible instalar las dependencias mediante:
+
+```bash
+npm install --include=dev
+```
+
+Se recomienda utilizar `npm ci` para instalaciones reproducibles.
+
+Las dependencias de desarrollo son necesarias para utilizar Nodemon y ejecutar la suite de testing.
+
+### Configuración inicial
 
 Crear un archivo `.env` en la raíz del proyecto tomando como referencia `.env.example`.
+
+En Linux, macOS o Git Bash:
+
+```bash
+cp .env.example .env
+```
+
+Completar los datos de conexión correspondientes.
 
 Ejemplo:
 
@@ -212,103 +494,469 @@ Ejemplo:
 PORT=8080
 MONGODB_URI=mongodb+srv://usuario:password@cluster.mongodb.net/shipnow
 NODE_ENV=development
+LOG_LEVEL=debug
 ```
 
-Las credenciales deben reemplazarse por los datos reales de la conexión.
+La URI anterior es únicamente un ejemplo.
 
-El archivo `.env` no debe subirse al repositorio.
+Debe reemplazarse por una conexión válida de MongoDB.
+
+El archivo `.env` contiene información sensible y no debe subirse al repositorio.
+
+---
+
+## Configuración de entornos
+
+La configuración de la aplicación se centraliza en:
+
+```text
+src/config/config.js
+```
+
+Este archivo administra y valida las variables necesarias antes de iniciar la aplicación.
+
+### Variables de entorno
+
+| Variable | Descripción | Ejemplo |
+|---|---|---|
+| `PORT` | Puerto HTTP de la aplicación | `8080` |
+| `MONGODB_URI` | URI de conexión a MongoDB | URI de MongoDB Atlas |
+| `NODE_ENV` | Entorno de ejecución | `development` |
+| `LOG_LEVEL` | Nivel de logging | `debug` |
+
+### Validaciones
+
+La configuración verifica:
+
+- La existencia de las variables obligatorias fuera del entorno de testing.
+- Que las variables requeridas no se encuentren vacías.
+- Que el puerto sea un número entero válido.
+- Que el puerto se encuentre entre 1 y 65535.
+- Que el entorno sea reconocido.
+- Que el nivel de logging sea válido.
+
+Los entornos admitidos son:
+
+```text
+development
+test
+production
+```
+
+Los niveles de logging admitidos son:
+
+```text
+fatal
+error
+warning
+info
+http
+debug
+```
+
+La configuración exportada se mantiene centralizada mediante un objeto protegido con `Object.freeze()`.
+
+### Development
+
+Configuración orientativa:
+
+```env
+PORT=8080
+MONGODB_URI=URI_DE_MONGODB
+NODE_ENV=development
+LOG_LEVEL=debug
+```
+
+Características:
+
+- Desarrollo local.
+- Logs de consola.
+- Archivos de logs.
+- Swagger completo.
+- Generación de mocks.
+- Seed habilitado.
+- Endpoint de prueba de logging.
+
+### Test
+
+El entorno de testing se configura automáticamente mediante el script de `package.json`.
+
+```env
+NODE_ENV=test
+```
+
+Características:
+
+- Base de datos temporal independiente.
+- Puerto de configuración de testing: 8081.
+- Sin necesidad de credenciales de MongoDB Atlas.
+- Sin carga del archivo `.env` de desarrollo.
+- Seed deshabilitado.
+- Mocks disponibles.
+- Endpoint de logging disponible para pruebas.
+- Logging silenciado para evitar ruido durante la ejecución de la suite.
+
+El archivo `.env.test.example` documenta el comportamiento del entorno de pruebas.
+
+No es necesario crear un archivo `.env.test` para ejecutar la suite actual.
+
+### Production
+
+Configuración orientativa:
+
+```env
+PORT=8080
+MONGODB_URI=URI_DE_MONGODB
+NODE_ENV=production
+LOG_LEVEL=info
+```
+
+Características:
+
+- Logging menos detallado.
+- Logs almacenados en archivos.
+- Sin transporte de consola.
+- Endpoints internos deshabilitados.
+- Swagger sin las categorías Mocks y Logger.
+- Configuración compatible con Docker.
+
+### Niveles predeterminados de logging
+
+Cuando no se proporciona `LOG_LEVEL`, se utilizan los siguientes valores:
+
+| Entorno | Nivel predeterminado |
+|---|---|
+| `development` | `debug` |
+| `test` | `error` |
+| `production` | `info` |
+
+En testing, Winston permanece silenciado.
+
+### Disponibilidad de funcionalidades por entorno
+
+| Funcionalidad | Development | Test | Production |
+|---|---|---|---|
+| Usuarios | Sí | Sí | Sí |
+| Pedidos | Sí | Sí | Sí |
+| Entregas | Sí | Sí | Sí |
+| Health Check | Sí | Sí | Sí |
+| Swagger | Sí | Sí | Sí |
+| GET de mocks | Sí | Sí | No |
+| Seed | Sí | No | No |
+| Logger test | Sí | Sí | No |
+| Logs en consola | Sí | No | No |
+| Logs en archivos | Sí | No | Sí |
+
+En producción, los endpoints internos no se registran en la aplicación Express.
+
+Por lo tanto, acceder a ellos genera HTTP `404` con código `ROUTE_NOT_FOUND`.
+
+Esta restricción es efectiva en la API y no consiste únicamente en ocultar los endpoints de Swagger.
+
+---
 
 ## Ejecución
 
-Modo desarrollo:
+### Desarrollo
 
 ```bash
 npm run dev
 ```
 
-Ejecución normal:
+Nodemon reinicia la aplicación cuando se modifican los archivos correspondientes.
+
+### Ejecución normal
 
 ```bash
 npm start
 ```
 
-La API queda disponible en:
+El comportamiento depende del valor configurado en `NODE_ENV`.
 
-```text
-http://localhost:8080
+### Ejecución local en producción
+
+Configurar el archivo `.env` con:
+
+```env
+NODE_ENV=production
+LOG_LEVEL=info
 ```
 
-La documentación Swagger está disponible en:
+Ejecutar:
+
+```bash
+npm start
+```
+
+### URLs principales
+
+Con el puerto predeterminado:
+
+| Recurso | URL |
+|---|---|
+| API | http://localhost:8080 |
+| Health Check | http://localhost:8080/api/health |
+| Swagger | http://localhost:8080/api/docs |
+| Usuarios | http://localhost:8080/api/users |
+| Pedidos | http://localhost:8080/api/orders |
+| Entregas | http://localhost:8080/api/deliveries |
+
+El servidor comienza a escuchar solicitudes después de establecer la conexión inicial con MongoDB.
+
+Si la inicialización falla, se registra el error correspondiente.
+
+---
+
+## Health Check
+
+La API incorpora un endpoint para verificar que la aplicación se encuentra disponible.
+
+```http
+GET /api/health
+```
+
+Ejemplo de respuesta:
+
+```json
+{
+  "status": "ok",
+  "environment": "production",
+  "uptime": 142,
+  "timestamp": "2026-12-03T12:14:34.487Z"
+}
+```
+
+### Campos
+
+| Campo | Descripción |
+|---|---|
+| `status` | Estado general de la aplicación |
+| `environment` | Entorno de ejecución |
+| `uptime` | Tiempo de ejecución del proceso en segundos |
+| `timestamp` | Fecha y hora actual en formato ISO |
+
+El endpoint está disponible en todos los entornos.
+
+Puede utilizarse para:
+
+- Verificar que el servidor responde.
+- Identificar el entorno activo.
+- Comprobar la ejecución dentro de Docker.
+- Facilitar futuras integraciones con herramientas de monitoreo.
+
+Prueba mediante cURL:
+
+```bash
+curl -i http://localhost:8080/api/health
+```
+
+Resultado esperado:
 
 ```text
-http://localhost:8080/api/docs
+HTTP 200
 ```
+
+El Health Check comprueba la disponibilidad del proceso HTTP.
+
+No realiza una consulta independiente a MongoDB en cada solicitud, por lo que no sustituye una comprobación específica del estado actual de la base de datos.
+
+---
 
 ## Endpoints
-
-### Health Check
-
-| Método | Ruta | Descripción |
-|---|---|---|
-| GET | `/api/health` | Verificar el funcionamiento de la API |
 
 ### Usuarios
 
 | Método | Ruta | Descripción |
 |---|---|---|
-| GET | `/api/users` | Listar usuarios |
+| GET | `/api/users` | Listar usuarios con filtros y paginación |
 | POST | `/api/users` | Registrar un cliente |
 | GET | `/api/users/:id` | Obtener un usuario por ID |
 | PUT | `/api/users/:id` | Actualizar un usuario |
 | DELETE | `/api/users/:id` | Eliminar un usuario |
 | POST | `/api/users/:id/documents` | Cargar un documento de usuario |
 
-El registro público permite crear usuarios con rol `customer`.
+#### Reglas de negocio
 
-Las contraseñas se almacenan utilizando bcrypt y se excluyen de las respuestas de consulta.
+- El registro público permite crear usuarios con rol `customer`.
+- Las contraseñas se almacenan mediante bcrypt.
+- Las contraseñas no se incluyen en las respuestas.
+- Los emails se normalizan eliminando espacios externos y convirtiéndolos a minúsculas.
+- No se permiten emails duplicados.
+- No se permite modificar directamente el rol de un usuario.
+- Los documentos se cargan mediante endpoints específicos.
+- Se rechazan propiedades no autorizadas.
 
-Los documentos se cargan mediante solicitudes `multipart/form-data`.
+#### Ejemplo de creación
 
-No se permite modificar directamente el arreglo `documents` mediante el endpoint PUT de usuarios.
+```json
+{
+  "firstName": "Juan",
+  "lastName": "Perez",
+  "email": "juan@example.com",
+  "password": "Password123",
+  "role": "customer"
+}
+```
+
+#### Ejemplo de actualización
+
+```json
+{
+  "firstName": "Juan Carlos",
+  "email": "nuevo.email@example.com"
+}
+```
+
+#### Ejemplos de consultas
+
+```http
+GET /api/users?page=1&limit=10
+GET /api/users?role=customer
+GET /api/users?role=driver&page=1&limit=5
+```
 
 ### Pedidos
 
 | Método | Ruta | Descripción |
 |---|---|---|
-| GET | `/api/orders` | Listar pedidos |
+| GET | `/api/orders` | Listar pedidos con filtros y paginación |
 | POST | `/api/orders` | Crear un pedido |
 | GET | `/api/orders/:id` | Obtener un pedido por ID |
 | PUT | `/api/orders/:id` | Actualizar un pedido |
 | DELETE | `/api/orders/:id` | Eliminar un pedido |
 
-Cada pedido pertenece a un usuario con rol `customer`.
+#### Reglas de negocio
 
-La creación valida la existencia del cliente, su rol y los ítems enviados.
+- Cada pedido pertenece a un usuario con rol `customer`.
+- El cliente debe existir.
+- El pedido debe contener al menos un ítem.
+- El nombre de cada ítem debe ser válido.
+- Las cantidades deben ser números finitos mayores o iguales a 1.
+- Los precios deben ser números finitos mayores o iguales a 0.
+- El total se calcula automáticamente.
+- El costo de envío es establecido por el servidor.
+- La prioridad predeterminada es `normal`.
+- El estado inicial es `created`.
+- No se permite modificar directamente campos protegidos.
+- No se permite eliminar un pedido con una entrega asociada.
 
-El total se calcula a partir del valor de los ítems y el costo de envío.
+#### Ejemplo de creación
 
-No se permite modificar directamente campos protegidos como `customer`, `items`, `total` o `shippingCost`.
+```json
+{
+  "customer": "ID_DEL_CLIENTE",
+  "items": [
+    {
+      "name": "Teclado mecanico",
+      "quantity": 2,
+      "price": 5000
+    },
+    {
+      "name": "Mouse inalambrico",
+      "quantity": 1,
+      "price": 3000
+    }
+  ],
+  "deliveryAddress": "San Martin 123",
+  "priority": "normal"
+}
+```
+
+Cálculo realizado por el servidor:
+
+```text
+Teclado: 2 x 5000 = 10000
+Mouse:   1 x 3000 = 3000
+
+Importe de items: 13000
+Costo de envio:      10
+Total:            13010
+```
+
+Si no se proporciona `declaredValue`, se utiliza la suma de los importes de los ítems.
+
+#### Ejemplo de actualización
+
+```json
+{
+  "status": "in_transit",
+  "priority": "high"
+}
+```
+
+#### Ejemplos de consultas
+
+```http
+GET /api/orders?page=1&limit=10
+GET /api/orders?status=created
+GET /api/orders?priority=high
+GET /api/orders?customer=ID_DEL_CLIENTE
+GET /api/orders?status=created&priority=normal&page=1&limit=5
+```
 
 ### Entregas
 
 | Método | Ruta | Descripción |
 |---|---|---|
-| GET | `/api/deliveries` | Listar entregas |
+| GET | `/api/deliveries` | Listar entregas con filtros y paginación |
 | POST | `/api/deliveries` | Crear una entrega |
 | GET | `/api/deliveries/:id` | Obtener una entrega por ID |
 | PUT | `/api/deliveries/:id` | Actualizar una entrega |
 | DELETE | `/api/deliveries/:id` | Eliminar una entrega |
-| POST | `/api/deliveries/:id/proof` | Cargar un comprobante de entrega |
+| POST | `/api/deliveries/:id/proof` | Cargar un comprobante |
 
-Cada entrega está asociada a un pedido y puede tener un repartidor asignado.
+#### Reglas de negocio
 
-Los repartidores son usuarios con rol `driver`.
+- Cada entrega está asociada a un pedido.
+- El pedido debe existir.
+- No se permite más de una entrega por pedido.
+- El repartidor es opcional.
+- Cuando se indica un repartidor, debe existir y tener rol `driver`.
+- Sin repartidor, la entrega comienza con estado `pending`.
+- Con repartidor, la entrega comienza con estado `assigned`.
+- La prioridad predeterminada es `normal`.
+- No se permite cambiar el pedido asociado mediante PUT.
+- No se permite modificar directamente los comprobantes.
+- Las fechas internas no pueden establecerse arbitrariamente mediante POST o PUT.
+- La eliminación de una entrega desvincula su referencia del pedido asociado.
 
-No se permite crear más de una entrega para el mismo pedido.
+#### Ejemplo de creación
 
-Una entrega puede almacenar múltiples comprobantes en su arreglo `proofs`.
+```json
+{
+  "order": "ID_DEL_PEDIDO",
+  "driver": "ID_DEL_REPARTIDOR",
+  "priority": "normal"
+}
+```
 
-No se permite modificar directamente el arreglo `proofs` mediante el endpoint PUT de entregas.
+También puede crearse una entrega sin repartidor:
+
+```json
+{
+  "order": "ID_DEL_PEDIDO",
+  "priority": "normal"
+}
+```
+
+#### Ejemplo de actualización
+
+```json
+{
+  "status": "in_transit",
+  "priority": "high"
+}
+```
+
+#### Ejemplos de consultas
+
+```http
+GET /api/deliveries?page=1&limit=10
+GET /api/deliveries?status=assigned
+GET /api/deliveries?priority=high
+GET /api/deliveries?driver=ID_DEL_REPARTIDOR
+GET /api/deliveries?status=assigned&priority=normal&page=1&limit=5
+```
 
 ### Mocks
 
@@ -320,9 +968,9 @@ No se permite modificar directamente el arreglo `proofs` mediante el endpoint PU
 | GET | `/api/mocks/deliveries?qty=5` | Generar entregas simuladas |
 | POST | `/api/mocks/seed` | Insertar datos simulados en MongoDB |
 
-Los endpoints GET generan datos en memoria y no realizan inserciones en MongoDB.
+Los endpoints GET están disponibles únicamente en desarrollo y testing.
 
-El parámetro `qty` permite indicar una cantidad entre 1 y 100. Si no se proporciona, se utiliza 10.
+El Seed solamente puede ejecutarse en desarrollo.
 
 ### Logger
 
@@ -330,58 +978,27 @@ El parámetro `qty` permite indicar una cantidad entre 1 y 100. Si no se proporc
 |---|---|---|
 | GET | `/api/logger-test` | Generar mensajes de prueba de Winston |
 
-Este endpoint está disponible en los entornos `development` y `test`, pero no en producción.
+Disponible en desarrollo y testing.
 
-## Seed de datos simulados
+### Health
 
-El endpoint `POST /api/mocks/seed` permite insertar datos relacionados en MongoDB.
+| Método | Ruta | Descripción |
+|---|---|---|
+| GET | `/api/health` | Verificar el estado de la aplicación |
 
-Ejemplo:
+Disponible en todos los entornos.
 
-```json
-{
-  "qty": 2
-}
+---
+
+## Constantes del dominio
+
+Las constantes se encuentran centralizadas en:
+
+```text
+src/constants/index.js
 ```
 
-Respuesta exitosa:
-
-```json
-{
-  "status": "success",
-  "message": "Datos simulados insertados correctamente",
-  "payload": {
-    "customers": 2,
-    "drivers": 2,
-    "orders": 2,
-    "deliveries": 2
-  }
-}
-```
-
-El proceso:
-
-1. Genera clientes y repartidores.
-2. Hashea las contraseñas mediante bcrypt.
-3. Inserta los usuarios.
-4. Genera pedidos asociados a los clientes.
-5. Genera entregas asociadas a pedidos y repartidores.
-6. Actualiza las referencias entre pedidos y entregas.
-
-Las operaciones se realizan dentro de una transacción de MongoDB.
-
-### Restricciones
-
-- Solo puede ejecutarse con `NODE_ENV=development`.
-- La cantidad debe ser un entero entre 1 y 100.
-- Una cantidad inválida genera HTTP `400`.
-- Un intento fuera de desarrollo genera HTTP `403`.
-
-**Importante:** el Seed modifica la base de datos y debe ejecutarse únicamente en un entorno de desarrollo controlado.
-
-## Constantes
-
-Las constantes del dominio se encuentran centralizadas en `src/constants/index.js`.
+Esto permite reutilizar los mismos valores en modelos, servicios, validaciones y generación de datos simulados.
 
 ### Roles
 
@@ -428,7 +1045,146 @@ driver_license
 delivery_proof
 ```
 
-## Manejo centralizado de errores — Módulo 3
+---
+
+## Mocks y Seed
+
+### Generación de datos simulados
+
+Los endpoints GET de mocks generan datos en memoria.
+
+No realizan inserciones en MongoDB.
+
+Ejemplos:
+
+```bash
+curl "http://localhost:8080/api/mocks/users?qty=5"
+```
+
+```bash
+curl "http://localhost:8080/api/mocks/drivers?qty=3"
+```
+
+```bash
+curl "http://localhost:8080/api/mocks/orders?qty=5"
+```
+
+```bash
+curl "http://localhost:8080/api/mocks/deliveries?qty=5"
+```
+
+Los ejemplos deben ejecutarse en desarrollo o testing.
+
+### Validación de cantidades
+
+El parámetro `qty` admite cantidades enteras entre 1 y 100.
+
+Cuando no se proporciona, se utiliza 10.
+
+La validación se encuentra centralizada en el servicio de mocks mediante `validateQuantity()`.
+
+Se admiten:
+
+- Números enteros dentro del rango permitido.
+- Strings formados por dígitos decimales cuyo valor se encuentra dentro del rango.
+
+Se rechazan:
+
+- Cantidades iguales a cero.
+- Cantidades negativas.
+- Cantidades superiores a 100.
+- Números no enteros.
+- Strings vacíos.
+- Strings con espacios.
+- Booleanos.
+- Valores nulos.
+- Arrays.
+- Objetos.
+- Parámetros repetidos.
+- Operadores NoSQL.
+- Notación hexadecimal o científica enviada como texto.
+
+Ejemplo inválido:
+
+```bash
+curl -i "http://localhost:8080/api/mocks/users?qty=101"
+```
+
+Respuesta esperada:
+
+```json
+{
+  "status": "error",
+  "message": "La cantidad debe ser un número entero entre 1 y 100",
+  "code": "INVALID_MOCK_QUANTITY"
+}
+```
+
+Código HTTP:
+
+```text
+400 Bad Request
+```
+
+### Seed de datos simulados
+
+El endpoint:
+
+```http
+POST /api/mocks/seed
+```
+
+Permite insertar clientes, repartidores, pedidos y entregas relacionados en MongoDB.
+
+Ejemplo:
+
+```json
+{
+  "qty": 2
+}
+```
+
+Respuesta exitosa:
+
+```json
+{
+  "status": "success",
+  "message": "Datos simulados insertados correctamente",
+  "payload": {
+    "customers": 2,
+    "drivers": 2,
+    "orders": 2,
+    "deliveries": 2
+  }
+}
+```
+
+### Proceso de generación
+
+1. Generar clientes y repartidores.
+2. Hashear las contraseñas mediante bcrypt.
+3. Insertar los usuarios.
+4. Generar pedidos asociados a los clientes.
+5. Generar entregas asociadas a pedidos y repartidores.
+6. Actualizar las referencias entre pedidos y entregas.
+
+Las operaciones de persistencia del Seed se realizan dentro de una transacción de MongoDB.
+
+El Seed reutiliza la validación de cantidades del servicio de mocks.
+
+### Restricciones
+
+| Entorno | Resultado |
+|---|---|
+| `development` | Disponible |
+| `test` | HTTP 403 — `SEED_FORBIDDEN` |
+| `production` | HTTP 404 — `ROUTE_NOT_FOUND` |
+
+**Importante:** el Seed modifica la base de datos. Debe utilizarse únicamente en un entorno de desarrollo controlado.
+
+---
+
+## Manejo centralizado de errores
 
 La API implementa un sistema centralizado para mantener respuestas HTTP consistentes.
 
@@ -442,7 +1198,7 @@ src/utils/errors.js
 
 Define una clase personalizada que extiende `Error`.
 
-Permite representar errores con:
+Permite representar errores mediante:
 
 - `message`
 - `statusCode`
@@ -468,7 +1224,16 @@ src/middlewares/error.middleware.js
 
 Procesa los errores derivados mediante `next(error)`.
 
-También contempla errores de Express, Mongoose y Multer.
+Contempla:
+
+- Errores personalizados.
+- Errores de validación de Mongoose.
+- Identificadores inválidos.
+- Errores de JSON.
+- Errores de claves duplicadas.
+- Errores de Multer.
+- Rutas inexistentes.
+- Errores inesperados.
 
 ### Formato de respuesta
 
@@ -482,10 +1247,42 @@ También contempla errores de Express, Mongoose y Multer.
 
 El código HTTP se establece en la respuesta y no se incluye dentro del JSON.
 
+### Errores de claves duplicadas
+
+El middleware contempla el código `11000` de MongoDB.
+
+Cuando el error corresponde al campo `email`, se transforma en:
+
+```text
+HTTP 409
+EMAIL_ALREADY_EXISTS
+```
+
+Cuando corresponde al campo `order` de una entrega:
+
+```text
+HTTP 409
+DELIVERY_ALREADY_EXISTS
+```
+
+Esto complementa las validaciones realizadas previamente por los servicios.
+
+Las restricciones únicas de MongoDB permiten proteger los datos incluso cuando varias solicitudes intentan insertar registros duplicados concurrentemente.
+
+### Clasificación de errores
+
+- Los errores controlados 4xx se registran mediante `warning`.
+- Los errores controlados 5xx se registran mediante `error`.
+- Los errores inesperados se registran internamente mediante `error`.
+
+Los detalles internos y stack traces de errores inesperados no se exponen en las respuestas HTTP.
+
+El registro de la ruta de la solicitud utiliza su path sin incluir los parámetros de consulta.
+
 ### Diccionario de errores
 
 | Código | HTTP | Descripción |
-|---|---|---|
+|---|---:|---|
 | `USER_NOT_FOUND` | 404 | Usuario no encontrado |
 | `USER_ROLE_FORBIDDEN` | 403 | Rol no permitido |
 | `EMAIL_ALREADY_EXISTS` | 409 | Email duplicado |
@@ -516,7 +1313,7 @@ El código HTTP se establece en la respuesta y no se incluye dentro del JSON.
 | `FILE_TOO_LARGE` | 413 | Archivo superior al tamaño máximo |
 | `INVALID_FILE_FIELD` | 400 | Campo de archivo incorrecto |
 | `INVALID_DOCUMENT_TYPE` | 400 | Tipo de documento inválido |
-| `FILE_UPLOAD_ERROR` | 500 | Error durante la carga del archivo |
+| `FILE_UPLOAD_ERROR` | 500 | Error durante la carga |
 
 ### Ejemplos de pruebas
 
@@ -532,23 +1329,35 @@ Ruta inexistente:
 curl -i http://localhost:8080/api/ruta-inexistente
 ```
 
-Cantidad inválida:
-
-```bash
-curl -i "http://localhost:8080/api/mocks/users?qty=500"
-```
-
 Pedido inexistente:
 
 ```bash
 curl -i http://localhost:8080/api/orders/000000000000000000000000
 ```
 
-Estas solicitudes permiten comprobar que el middleware devuelve los errores correspondientes.
+Paginación inválida:
 
-## Logging y monitoreo — Módulo 4
+```bash
+curl -i "http://localhost:8080/api/users?page=0"
+```
 
-Se incorporó Winston para centralizar los registros de la aplicación.
+Límite superior al permitido:
+
+```bash
+curl -i "http://localhost:8080/api/orders?limit=101"
+```
+
+Filtro inválido:
+
+```bash
+curl -i "http://localhost:8080/api/users?role=invalid"
+```
+
+---
+
+## Logging y monitoreo
+
+La aplicación utiliza Winston para centralizar los registros.
 
 Archivo:
 
@@ -561,7 +1370,7 @@ src/utils/logger.js
 | Nivel | Prioridad | Descripción |
 |---|---:|---|
 | `fatal` | 0 | Fallos críticos |
-| `error` | 1 | Errores inesperados |
+| `error` | 1 | Errores internos |
 | `warning` | 2 | Errores controlados |
 | `info` | 3 | Eventos importantes |
 | `http` | 4 | Información HTTP |
@@ -576,35 +1385,63 @@ Los registros incluyen fecha, hora, nivel y mensaje.
 Ejemplo:
 
 ```text
-2026-10-26 15:18:36 [info] Pedido creado correctamente
+2026-12-03 12:00:00 [info] Pedido creado correctamente
 ```
 
-### Configuración por entorno
+### Configuración según el entorno
 
-En `development` y `test` se utiliza el nivel `debug`, permitiendo registrar los seis niveles.
+#### Development
 
-En `production` se utiliza `info`, reduciendo la cantidad de mensajes.
+- Nivel predeterminado `debug`.
+- Transporte de consola.
+- Archivos de logs.
+- Información detallada para desarrollo.
 
-### Transportes
+#### Test
 
-Winston utiliza:
+- Nivel predeterminado `error`.
+- Sin transportes activos.
+- Logger silenciado.
+- Reducción del ruido durante las pruebas automatizadas.
 
-- Consola, para visualizar registros en la terminal.
-- DailyRotateFile, para almacenar errores en archivos.
+#### Production
 
-Los archivos se generan en:
+- Nivel predeterminado `info`.
+- Sin transporte de consola.
+- Archivos de logs.
+- Menor volumen de mensajes.
+
+El nivel puede configurarse mediante `LOG_LEVEL`.
+
+### Archivos de logs
 
 ```text
-logs/error-YYYY-MM-DD.log
+logs/
+├── combined-YYYY-MM-DD.log
+└── error-YYYY-MM-DD.log
 ```
 
-Configuración de rotación:
+#### Archivo combined
 
-- Tamaño máximo: 10 MB.
-- Retención: 14 días.
-- Niveles almacenados: `error` y `fatal`.
+Almacena los mensajes correspondientes al nivel de logging configurado y a niveles de mayor gravedad.
 
-La carpeta `logs/` está excluida mediante `.gitignore`.
+#### Archivo error
+
+Almacena los mensajes de nivel `error` y `fatal`, sujetos a la configuración general del logger.
+
+### Rotación automática
+
+La rotación se realiza mediante `winston-daily-rotate-file`.
+
+Configuración:
+
+| Propiedad | Valor |
+|---|---|
+| Patrón de fecha | `YYYY-MM-DD` |
+| Tamaño máximo por archivo | 10 MB |
+| Retención | 14 días |
+
+Winston también puede generar archivos auxiliares de auditoría utilizados por el sistema de rotación.
 
 ### Endpoint de prueba
 
@@ -612,7 +1449,7 @@ La carpeta `logs/` está excluida mediante `.gitignore`.
 GET /api/logger-test
 ```
 
-Ejecuta mensajes de prueba en los seis niveles.
+Genera mensajes de prueba utilizando los seis niveles personalizados.
 
 Respuesta:
 
@@ -623,35 +1460,37 @@ Respuesta:
 }
 ```
 
-El endpoint está habilitado en desarrollo y testing, pero no en producción.
+Disponible únicamente en desarrollo y testing.
 
-### Integración con errores
+En testing se verifica el comportamiento del endpoint, aunque los mensajes del logger permanecen silenciados.
 
-El middleware global utiliza Winston para registrar:
+### Optimización del logging
 
-- Errores controlados como `warning`.
-- Errores inesperados como `error`.
+Durante el Módulo 8 se incorporaron las siguientes mejoras:
 
-Esto permite conservar información útil sin modificar las respuestas HTTP de la API.
+- Configuración centralizada mediante variables de entorno.
+- Reducción de mensajes detallados en producción.
+- Eliminación del transporte de consola fuera de desarrollo.
+- Silenciamiento del logger durante testing.
+- Clasificación diferenciada de errores 4xx y 5xx.
+- Exclusión de parámetros de consulta de los mensajes del middleware.
+- Evitar registros duplicados innecesarios en determinadas validaciones.
 
-## Documentación Swagger/OpenAPI — Módulo 5
+Los archivos de logs no forman parte del repositorio.
 
-Se incorporó documentación interactiva utilizando:
+---
 
-- swagger-jsdoc
-- swagger-ui-express
-- OpenAPI 3.0.0
-- YAML
+## Documentación Swagger
+
+La aplicación dispone de documentación interactiva mediante Swagger UI y OpenAPI 3.0.0.
 
 ### Configuración
-
-Archivo:
 
 ```text
 src/config/swagger.config.js
 ```
 
-La documentación se organiza en:
+### Archivos de documentación
 
 ```text
 src/docs/
@@ -660,230 +1499,148 @@ src/docs/
 ├── orders.yaml
 ├── deliveries.yaml
 ├── mocks.yaml
-└── logger.yaml
+├── logger.yaml
+└── health.yaml
 ```
 
 ### Acceso
-
-Con el servidor iniciado:
 
 ```text
 http://localhost:8080/api/docs
 ```
 
-Swagger UI permite:
+Swagger permite:
 
 - Consultar endpoints.
-- Revisar parámetros.
-- Visualizar cuerpos de solicitud.
+- Revisar parámetros de ruta.
+- Revisar filtros y parámetros de paginación.
+- Visualizar los cuerpos de solicitud.
 - Consultar respuestas HTTP.
-- Revisar schemas.
+- Revisar esquemas reutilizables.
 - Ejecutar solicitudes reales mediante `Try it out`.
-- Cargar documentos mediante formularios `multipart/form-data`.
-- Consultar los metadatos de los archivos cargados.
-- Verificar las rutas relativas devueltas por la API.
+- Cargar archivos mediante `multipart/form-data`.
+- Consultar metadatos de archivos.
 
-### Endpoints documentados
+### Documentación por entorno
 
-| Categoría | Cantidad |
-|---|---:|
-| Users | 6 |
-| Orders | 5 |
-| Deliveries | 6 |
-| Mocks | 5 |
-| Logger | 1 |
-| **Total** | **23** |
+Swagger adapta su documentación según `NODE_ENV`.
 
-El endpoint `/api/health` también está disponible, aunque no forma parte de estas cinco categorías.
+| Categoría | Development / Test | Production |
+|---|---:|---:|
+| Users | 6 | 6 |
+| Orders | 5 | 5 |
+| Deliveries | 6 | 6 |
+| Health | 1 | 1 |
+| Mocks | 5 | 0 |
+| Logger | 1 | 0 |
+| **Total** | **24** | **18** |
 
-### Schemas reutilizables
+En producción se excluyen las rutas y categorías de mocks y logger.
 
-Archivo:
-
-```text
-src/docs/schemas.yaml
-```
-
-Incluye definiciones como:
-
-- `ErrorResponse`
-- `SuccessResponse`
-- `User`
-- `UserCreate`
-- `OrderItem`
-- `Order`
-- `Delivery`
-- `UploadedDocument`
-
-El esquema `UploadedDocument` representa los metadatos de los archivos almacenados.
-
-El campo `path` contiene una ruta relativa al directorio `uploads/`.
-
-Ejemplo de referencia:
+La documentación utiliza una URL relativa:
 
 ```yaml
-schema:
-  $ref: "#/components/schemas/User"
+servers:
+  - url: /
+    description: Servidor actual
 ```
 
-### Documentación de parámetros
+Esto permite utilizar Swagger tanto en ejecución local como dentro de Docker sin depender de una dirección absoluta específica.
 
-Los parámetros de ruta se definen mediante `in: path`.
+### Esquemas compartidos
 
-Los filtros y parámetros de consulta se definen mediante `in: query`.
+La documentación contiene 18 esquemas reutilizables:
 
-Ejemplo:
+1. `ErrorResponse`
+2. `SuccessResponse`
+3. `UploadedDocument`
+4. `User`
+5. `UserListItem`
+6. `UserCreate`
+7. `CustomerSummary`
+8. `OrderItem`
+9. `Order`
+10. `OrderListItem`
+11. `Delivery`
+12. `DeliverySummary`
+13. `DeliveryDetail`
+14. `OrderDetail`
+15. `DriverSummary`
+16. `DeliveryListItem`
+17. `OrderWithVersion`
+18. `DeliveryPopulatedDetail`
 
-```yaml
-parameters:
-  - name: qty
-    in: query
-    required: false
-    schema:
-      type: integer
-      minimum: 1
-      maximum: 100
-      default: 10
-```
+Los esquemas permiten representar de manera diferenciada los listados optimizados y las consultas individuales.
 
-### Documentación de respuestas
+### Actualizaciones del Módulo 8
 
-Los endpoints incluyen respuestas exitosas y errores.
-
-| HTTP | Significado |
-|---|---|
-| 200 | Operación exitosa |
-| 201 | Recurso creado |
-| 400 | Datos inválidos |
-| 403 | Operación prohibida |
-| 404 | Recurso inexistente |
-| 409 | Conflicto |
-| 413 | Archivo demasiado grande |
-| 500 | Error interno |
-
-Los endpoints de carga de archivos devuelven HTTP `200` cuando el documento o comprobante se asocia correctamente al recurso existente.
+- Documentación de filtros.
+- Documentación de paginación.
+- Campos excluidos de los listados.
+- Validación de ObjectId.
+- Restricciones de campos autorizados.
+- Normalización de emails.
+- Errores de claves duplicadas.
+- Protección de propiedades internas.
+- Restricciones de operadores MongoDB.
+- Cargas concurrentes de documentos y comprobantes.
+- Actualizaciones atómicas.
+- Validación estricta de cantidades de mocks.
+- Documentación de Health Check.
+- Restricción de endpoints internos en producción.
 
 ### Uso de Swagger UI
 
-1. Ejecutar `npm run dev`.
+1. Iniciar la aplicación.
 2. Abrir `http://localhost:8080/api/docs`.
 3. Seleccionar una categoría.
 4. Desplegar un endpoint.
 5. Presionar `Try it out`.
-6. Completar los datos.
+6. Completar los parámetros necesarios.
 7. Presionar `Execute`.
-8. Revisar la respuesta HTTP.
+8. Revisar el código HTTP y la respuesta.
 
-**Importante:** las operaciones POST, PUT y DELETE pueden modificar MongoDB.
+**Importante:** las operaciones POST, PUT y DELETE pueden modificar los datos de MongoDB.
 
-## Testing automatizado — Módulo 6
+---
 
-En el Módulo 6 se incorporó una suite de pruebas automatizadas para verificar el comportamiento de la API ShipNow.
+## Testing automatizado
 
-Posteriormente, en el Módulo 7, se agregaron pruebas específicas para la carga de documentos y comprobantes.
+El proyecto incorpora pruebas automatizadas para verificar el comportamiento de la API y sus reglas de negocio.
 
-Se utilizaron las siguientes herramientas:
+### Herramientas
 
-- **Mocha:** organiza y ejecuta los tests.
-- **Chai:** permite realizar aserciones sobre los resultados.
-- **Supertest:** ejecuta solicitudes HTTP contra la aplicación Express.
-- **cross-env:** configura el entorno de testing de forma compatible con diferentes sistemas operativos.
-- **mongodb-memory-server:** inicia una instancia temporal de MongoDB para ejecutar las pruebas sin depender de una base de datos externa.
+| Herramienta | Función |
+|---|---|
+| Mocha | Organización y ejecución de tests |
+| Chai | Aserciones |
+| Supertest | Solicitudes HTTP de prueba |
+| cross-env | Configuración multiplataforma del entorno |
+| mongodb-memory-server | Instancia temporal de MongoDB |
 
-### Dependencias de testing
-
-Las herramientas de testing están declaradas como dependencias de desarrollo en `package.json`.
-
-Entre ellas se encuentran:
-
-- `mocha`
-- `chai`
-- `supertest`
-- `cross-env`
-- `mongodb-memory-server`
-
-Para instalar todas las dependencias:
-
-```bash
-npm install --include=dev
-```
-
-Para una instalación limpia y reproducible:
+### Instalación de dependencias
 
 ```bash
 npm ci --include=dev
 ```
 
-El parámetro `--include=dev` garantiza que npm incluya las dependencias de desarrollo en la instalación.
-
-Si las dependencias de desarrollo se omiten, el comando `npm test` puede fallar debido a la ausencia de herramientas como `cross-env` o Mocha.
-
-Para verificar las dependencias instaladas:
-
-```bash
-npm ls --depth=0
-```
-
-Si aparece el error:
-
-```text
-cross-env: not found
-```
-
-Se recomienda ejecutar:
-
-```bash
-npm ci --include=dev
-```
-
-Y posteriormente:
+### Ejecución de la suite
 
 ```bash
 npm test
 ```
 
-No es necesario instalar las herramientas de testing globalmente ni trasladarlas a las dependencias de producción.
-
-### Configuración del entorno
-
-Los tests se ejecutan utilizando:
-
-```env
-NODE_ENV=test
-```
-
-El script definido en `package.json` configura automáticamente esta variable mediante `cross-env`.
-
-Durante las pruebas no es necesario configurar credenciales de MongoDB Atlas ni disponer de un archivo `.env.test`.
-
-La base de datos de testing se crea automáticamente mediante `mongodb-memory-server`.
-
-El nombre utilizado para la base temporal es:
+Resultado obtenido al finalizar la Pre-entrega 8:
 
 ```text
-shipnow_test
+206 passing
 ```
 
-Esta base se encuentra separada de la base de desarrollo utilizada por la aplicación mediante MongoDB Atlas.
+Todas las pruebas finalizaron correctamente, sin tests fallidos. La suite se ejecutó nuevamente de forma local después de actualizar las dependencias durante la revisión de seguridad, con el mismo resultado: 206 pruebas aprobadas.
 
-### MongoDB en memoria
+### Configuración del script
 
-El funcionamiento es el siguiente:
-
-1. Se ejecuta `npm test`.
-2. Mocha carga la configuración de testing.
-3. `mongodb-memory-server` inicia una instancia local de MongoDB.
-4. Mongoose establece una conexión con esa instancia.
-5. Se ejecutan los tests automatizados.
-6. Los tests crean y consultan documentos temporales.
-7. Al finalizar, Mongoose cierra la conexión.
-8. La instancia temporal de MongoDB se detiene y sus datos se descartan.
-
-**Nota:** durante la primera ejecución, `mongodb-memory-server` puede necesitar descargar el ejecutable de MongoDB.
-
-### Configuración de Mocha
-
-El script de testing definido en `package.json` es:
+El script definido en `package.json` es:
 
 ```json
 {
@@ -893,15 +1650,15 @@ El script de testing definido en `package.json` es:
 }
 ```
 
-Este script:
+El script:
 
 1. Configura `NODE_ENV=test`.
 2. Ejecuta Mocha.
-3. Carga `tests/config/test.setup.js`.
-4. Busca los archivos terminados en `.test.js`.
+3. Carga la configuración global.
+4. Busca todos los archivos `.test.js`.
 5. Establece un timeout general de 10 segundos por test.
 
-La inicialización de MongoDB en memoria dispone de un timeout específico de 120 segundos.
+La inicialización de MongoDB temporal utiliza un timeout específico de 120 segundos.
 
 ### Configuración de MongoDB para testing
 
@@ -911,12 +1668,30 @@ Archivo:
 tests/config/test.setup.js
 ```
 
-Utiliza los hooks globales de Mocha:
+Las pruebas utilizan una instancia temporal de MongoDB mediante `mongodb-memory-server`.
 
-- `before`: inicia MongoDB en memoria y conecta Mongoose.
-- `after`: desconecta Mongoose y detiene MongoDB.
+Nombre de la base:
 
-### Organización de las pruebas
+```text
+shipnow_test
+```
+
+Funcionamiento:
+
+1. Se inicia una instancia temporal de MongoDB.
+2. Mongoose se conecta a la instancia.
+3. Se ejecutan las pruebas.
+4. Los tests crean y consultan registros de prueba.
+5. Se ejecutan los mecanismos de limpieza.
+6. Mongoose cierra la conexión.
+7. MongoDB temporal se detiene.
+8. Los datos temporales se descartan.
+
+La suite no necesita utilizar la base de MongoDB Atlas.
+
+No es necesario proporcionar credenciales externas ni crear un archivo `.env.test`.
+
+### Organización de pruebas
 
 ```text
 tests/
@@ -934,215 +1709,250 @@ tests/
 │   └── mocks.test.js
 ├── logger/
 │   └── logger.test.js
-└── swagger/
-    └── swagger.test.js
+├── swagger/
+│   └── swagger.test.js
+└── middlewares/
 ```
 
-### Tests de Users
+También se incorporaron verificaciones automatizadas del Health Check y del middleware global de errores.
 
-Archivo:
-
-```text
-tests/users/users.test.js
-```
-
-Se implementaron **10 tests**.
+### Pruebas de usuarios
 
 Se verifica:
 
-1. Obtener el listado de usuarios.
-2. Devolver HTTP 404 para un usuario inexistente.
-3. Registrar un usuario correctamente.
-4. Rechazar emails duplicados.
-5. Obtener un usuario existente por ID.
-6. Actualizar un usuario.
-7. Eliminar un usuario.
-8. Impedir modificar el rol.
-9. Rechazar contraseñas vacías.
-10. Impedir registrar usuarios con rol administrador.
+- Listado de usuarios.
+- Creación de usuarios.
+- Consulta por ID.
+- Actualización de usuarios.
+- Eliminación de usuarios.
+- Restricción de roles.
+- Validación de contraseñas.
+- Hasheo de contraseñas.
+- Exclusión de contraseñas en respuestas.
+- Validación de identificadores.
+- Normalización de emails.
+- Rechazo de emails duplicados.
+- Rechazo de emails duplicados durante actualizaciones.
+- Paginación.
+- Filtros por rol.
+- Exclusión de campos innecesarios.
+- Rechazo de propiedades desconocidas.
+- Rechazo de operadores MongoDB.
+- Protección de documentos.
+- Solicitudes concurrentes con emails duplicados.
 
-Las pruebas también verifican el almacenamiento seguro de contraseñas mediante bcrypt y la ausencia de contraseñas en las respuestas.
-
-### Tests de Orders
-
-Archivo:
-
-```text
-tests/orders/orders.test.js
-```
-
-Se implementaron **14 tests**.
-
-Se verifica:
-
-1. Obtener el listado de pedidos.
-2. Devolver HTTP 404 para un pedido inexistente.
-3. Crear un pedido correctamente.
-4. Calcular los importes del pedido.
-5. Asignar valores predeterminados.
-6. Consultar un pedido existente por ID.
-7. Actualizar el estado de un pedido.
-8. Eliminar un pedido.
-9. Rechazar pedidos sin ítems.
-10. Rechazar clientes inexistentes.
-11. Rechazar usuarios sin rol `customer`.
-12. Impedir modificar campos protegidos.
-13. Devolver HTTP 404 al actualizar un pedido inexistente.
-14. Devolver HTTP 404 al eliminar un pedido inexistente.
-
-### Tests de Deliveries
-
-Archivo:
-
-```text
-tests/deliveries/deliveries.test.js
-```
-
-Se implementaron **16 tests funcionales**.
+### Pruebas de pedidos
 
 Se verifica:
 
-1. Obtener el listado de entregas.
-2. Crear una entrega sin repartidor.
-3. Crear una entrega con repartidor.
-4. Asignar prioridad `normal` por defecto.
-5. Permitir prioridad `high`.
-6. Relacionar correctamente la entrega con su pedido.
-7. Obtener una entrega existente por ID.
-8. Actualizar el estado de una entrega.
-9. Asignar un repartidor a una entrega existente.
-10. Eliminar una entrega y desvincularla del pedido.
-11. Rechazar una entrega con ID de pedido inválido.
-12. Rechazar una entrega con pedido inexistente.
-13. Impedir crear dos entregas para el mismo pedido.
-14. Rechazar un usuario que no tenga rol `driver`.
-15. Impedir cambiar el pedido asociado a una entrega.
-16. Devolver HTTP 404 para una entrega inexistente.
+- Listado de pedidos.
+- Creación de pedidos.
+- Consulta por ID.
+- Actualización de estado y prioridad.
+- Eliminación de pedidos.
+- Validación de clientes.
+- Validación del rol del cliente.
+- Validación de ítems.
+- Cálculo de importes.
+- Valores predeterminados.
+- Protección de campos internos.
+- Restricción de operadores MongoDB.
+- Relaciones con entregas.
+- Restricción de eliminación de pedidos con entregas.
+- Paginación.
+- Filtros por estado, prioridad y cliente.
+- Optimización de los campos devueltos.
 
-### Tests de Mocks
-
-Archivo:
-
-```text
-tests/mocks/mocks.test.js
-```
-
-Se implementaron **13 tests**.
+### Pruebas de entregas
 
 Se verifica:
 
-1. Generar 10 usuarios por defecto.
-2. Generar una cantidad personalizada de usuarios.
-3. Generar repartidores correctamente.
-4. Generar 10 repartidores por defecto.
-5. Generar pedidos simulados.
-6. Generar 10 pedidos por defecto.
-7. Generar entregas simuladas.
-8. Generar 10 entregas por defecto.
-9. Rechazar cantidades iguales a cero.
-10. Rechazar cantidades superiores a 100.
-11. Rechazar cantidades decimales.
-12. Rechazar cantidades no numéricas.
-13. Impedir ejecutar el Seed en testing.
+- Listado de entregas.
+- Creación con repartidor.
+- Creación sin repartidor.
+- Consulta por ID.
+- Actualización de estado.
+- Actualización de prioridad.
+- Asignación de repartidores.
+- Validación de repartidores.
+- Validación del pedido asociado.
+- Prevención de entregas duplicadas.
+- Restricción única de MongoDB.
+- Eliminación y desvinculación del pedido.
+- Protección de relaciones.
+- Protección de fechas internas.
+- Protección de comprobantes.
+- Rechazo de campos desconocidos.
+- Rechazo de operadores MongoDB.
+- Paginación.
+- Filtros por estado, prioridad y repartidor.
 
-### Tests de Logger
-
-Archivo:
-
-```text
-tests/logger/logger.test.js
-```
-
-Se implementaron **4 tests**.
+### Pruebas de mocks
 
 Se verifica:
 
-1. La respuesta exitosa del endpoint `/api/logger-test`.
-2. La configuración de los seis niveles personalizados de Winston.
-3. La utilización del nivel `debug` durante testing.
-4. La existencia del transporte de consola.
+- Generación predeterminada de datos.
+- Generación de cantidades personalizadas.
+- Generación de clientes.
+- Generación de repartidores.
+- Generación de pedidos.
+- Generación de entregas.
+- Exclusión de contraseñas.
+- Cantidades mínimas y máximas.
+- Rechazo de cantidades inválidas.
+- Rechazo de parámetros repetidos.
+- Rechazo de arrays y objetos.
+- Rechazo de operadores NoSQL.
+- Validación de tipos JavaScript.
+- Restricción del Seed durante testing.
 
-### Tests de Swagger
-
-Archivo:
-
-```text
-tests/swagger/swagger.test.js
-```
-
-Se implementaron **4 tests**.
+### Pruebas de documentos y comprobantes
 
 Se verifica:
 
-1. La disponibilidad de Swagger UI.
-2. La carga de recursos estáticos de Swagger.
-3. La existencia de información general de la API.
-4. La documentación de las rutas de usuarios y pedidos.
+- Cargas válidas.
+- Cargas de licencias.
+- Cargas de comprobantes.
+- Rechazo de formatos inválidos.
+- Rechazo de archivos superiores a 5 MB.
+- Rechazo de solicitudes sin archivo.
+- Rechazo de nombres de campos incorrectos.
+- Validación de identificadores.
+- Validación de recursos existentes.
+- Persistencia de metadatos.
+- Existencia física de archivos.
+- Resolución de rutas relativas.
+- Normalización de extensiones.
+- Protección de arreglos de metadatos.
+- Cargas concurrentes.
+- Conservación de archivos y metadatos anteriores.
+- Generación de nombres físicos únicos.
 
-### Resumen de pruebas
+### Pruebas del middleware de errores
 
-| Módulo | Tests |
+Se verifica:
+
+- Transformación de errores E11000 de emails.
+- Transformación de errores E11000 de entregas.
+- Tratamiento de claves duplicadas no contempladas.
+- Clasificación de errores 4xx.
+- Clasificación de errores 5xx.
+- Protección de detalles internos.
+- Exclusión de parámetros de consulta en los logs.
+
+### Pruebas adicionales
+
+La suite también verifica:
+
+- Configuración de Winston.
+- Disponibilidad del endpoint de logging.
+- Configuración del entorno de testing.
+- Disponibilidad de Swagger.
+- Recursos estáticos de Swagger.
+- Documentación de endpoints.
+- Creación automática de directorios.
+- Funcionamiento de Health Check.
+
+### Evolución de la suite
+
+| Etapa | Total de tests |
 |---|---:|
-| Users | 10 |
-| Orders | 14 |
-| Deliveries | 16 |
-| Mocks | 13 |
-| Logger | 4 |
-| Swagger | 4 |
-| **Total Módulo 6** | **61** |
+| Módulo 6 | 61 |
+| Módulo 7 | 83 |
+| Módulo 8 antes de la auditoría | 159 |
+| Módulo 8 después de la auditoría | 206 |
 
-Los tests del Módulo 7 se detallan en la siguiente sección.
+Durante el Módulo 8 se incorporaron 123 pruebas adicionales respecto al cierre del Módulo 7.
 
-## Carga de archivos con Multer — Módulo 7
+De ellas, 47 corresponden a las pruebas de regresión incorporadas durante la auditoría técnica.
 
-En el Módulo 7 se incorporó la funcionalidad de carga de archivos para usuarios y entregas mediante Multer.
+### Tests de regresión de la auditoría
 
-Esta funcionalidad permite almacenar archivos localmente y registrar sus metadatos en MongoDB.
+| Componente | Nuevos tests |
+|---|---:|
+| Usuarios | 9 |
+| Pedidos | 10 |
+| Entregas | 10 |
+| Documentos concurrentes | 2 |
+| Comprobantes concurrentes | 2 |
+| Mocks | 8 |
+| Middleware de errores | 6 |
+| **Total** | **47** |
 
-### Objetivos
+### Aislamiento y limpieza
 
-- Permitir subir documentos asociados a usuarios.
-- Permitir subir licencias de conducir.
-- Permitir subir comprobantes asociados a entregas.
-- Validar los formatos permitidos.
-- Limitar el tamaño máximo de los archivos.
-- Generar nombres únicos.
-- Normalizar las extensiones de los archivos.
-- Organizar los archivos por categorías.
-- Crear automáticamente los directorios de almacenamiento.
-- Persistir metadatos en MongoDB.
-- Almacenar rutas relativas y portables.
-- Proteger los arreglos de documentos y comprobantes frente a modificaciones directas mediante PUT.
-- Limpiar archivos cuando falla una operación de carga.
-- Centralizar el manejo de errores.
-- Documentar los endpoints en Swagger.
-- Incorporar tests automatizados.
+Los tests utilizan hooks como:
 
-### Dependencia principal
+```text
+before
+beforeEach
+afterEach
+after
+```
 
-Se incorporó Multer:
+Estos hooks permiten preparar y eliminar los registros necesarios.
+
+Las pruebas de carga también eliminan los archivos físicos de prueba registrados por los mecanismos de limpieza.
+
+La base de datos temporal se descarta al finalizar la suite.
+
+Los datos de testing permanecen separados de la base utilizada en desarrollo y producción.
+
+### Consideraciones
+
+- La primera ejecución puede requerir descargar el ejecutable de MongoDB.
+- Las dependencias de testing deben estar instaladas.
+- Los tests se ejecutan localmente mediante npm.
+- La imagen de Docker de producción no contiene las dependencias de desarrollo ni la carpeta de tests.
+- La cantidad de tests aprobados no representa por sí sola un porcentaje de cobertura de código.
+
+### Resolución de problemas
+
+Si aparece:
+
+```text
+cross-env: not found
+```
+
+Ejecutar:
 
 ```bash
-npm install multer
+npm ci --include=dev
 ```
 
-Multer permite procesar solicitudes HTTP con contenido `multipart/form-data`.
+Luego:
 
-La dependencia se encuentra declarada en `package.json`, por lo que no es necesario instalarla individualmente después de clonar el proyecto.
+```bash
+npm test
+```
+
+No es necesario instalar las herramientas de testing globalmente.
+
+---
+
+## Carga de archivos con Multer
+
+La aplicación permite asociar documentos a usuarios y comprobantes a entregas.
+
+Los archivos se almacenan físicamente en el sistema de archivos y sus metadatos se registran en MongoDB.
 
 ### Configuración centralizada
-
-Archivo:
 
 ```text
 src/middlewares/upload.middleware.js
 ```
 
-El middleware centraliza la configuración de almacenamiento, validaciones y límites de tamaño.
+El middleware utiliza `multer.diskStorage()` y centraliza:
 
-Utiliza `multer.diskStorage()` para guardar los archivos en el sistema de archivos local.
+- Directorios de almacenamiento.
+- Nombres de archivos.
+- Extensiones permitidas.
+- Tipos MIME declarados.
+- Tamaños máximos.
+- Cantidad de archivos por solicitud.
+- Resolución de rutas.
 
-### Carpetas de almacenamiento
+### Directorios
 
 ```text
 uploads/
@@ -1152,43 +1962,30 @@ uploads/
 └── delivery-proofs/
 ```
 
-Cada carpeta cumple una función:
-
-| Carpeta | Descripción |
+| Directorio | Función |
 |---|---|
-| `temp/` | Almacenamiento temporal de documentos |
+| `temp/` | Almacenamiento temporal |
 | `user-documents/` | Documentos generales de usuarios |
 | `driver-licenses/` | Licencias de conducir |
 | `delivery-proofs/` | Comprobantes de entregas |
 
-Los archivos de usuarios se reciben inicialmente en `temp/` y posteriormente se trasladan a su carpeta definitiva según el tipo de documento.
-
 ### Creación automática de directorios
 
-Los directorios de almacenamiento se crean automáticamente al inicializar el middleware.
+Durante el Módulo 8 se reemplazaron las operaciones sincrónicas de inicialización por operaciones asincrónicas mediante `node:fs/promises`.
 
-Para ello se utiliza:
+Se utiliza `fs.mkdir()` con la opción:
 
 ```javascript
-fs.mkdirSync(directory, {
+{
   recursive: true
-});
+}
 ```
 
-La opción `recursive: true` permite crear los directorios necesarios aunque sus carpetas superiores todavía no existan.
+Los directorios independientes pueden inicializarse concurrentemente mediante `Promise.all()`.
 
-Esto permite:
-
-- Ejecutar el proyecto después de clonarlo sin crear carpetas manualmente.
-- Evitar errores por directorios inexistentes.
-- Facilitar la instalación en diferentes computadoras.
-- Mantener los archivos generados fuera del repositorio.
-
-La creación automática de directorios también forma parte de las verificaciones automatizadas del módulo.
+La aplicación no requiere que las carpetas se creen manualmente antes de iniciar.
 
 ### Formatos permitidos
-
-Se aceptan los siguientes tipos:
 
 | Formato | Extensiones | MIME |
 |---|---|---|
@@ -1197,15 +1994,15 @@ Se aceptan los siguientes tipos:
 | PNG | `.png` | `image/png` |
 | WebP | `.webp` | `image/webp` |
 
-El middleware valida la extensión y el tipo MIME declarado del archivo.
+Se valida tanto la extensión como el tipo MIME declarado del archivo.
 
-Los archivos con formatos no permitidos generan un error HTTP `400` con código `INVALID_FILE_TYPE`.
+La validación actual no realiza un análisis completo del contenido binario ni un escaneo antimalware.
 
 ### Normalización de extensiones
 
-El middleware acepta extensiones en mayúsculas, minúsculas o combinaciones de ambas.
+Se aceptan extensiones en mayúsculas, minúsculas o combinaciones de ambas.
 
-Ejemplos válidos:
+Ejemplos:
 
 ```text
 documento.pdf
@@ -1221,22 +2018,11 @@ La extensión se normaliza mediante:
 path.extname(file.originalname).toLowerCase();
 ```
 
-Esta normalización se aplica durante la validación y durante la generación del nombre de almacenamiento.
+El nombre original se conserva en `originalName`.
 
-El nombre original se conserva en el campo `originalName`.
-
-El nombre generado para el almacenamiento utiliza la extensión en minúsculas.
-
-Ejemplo:
-
-```text
-Nombre original: DOCUMENTO.PDF
-Nombre almacenado: 390f9446-1a84-4294-b0cd-51120118d839.pdf
-```
+El nombre de almacenamiento utiliza la extensión normalizada.
 
 ### Tamaño máximo
-
-El tamaño máximo permitido es:
 
 ```text
 5 MB por archivo
@@ -1251,7 +2037,7 @@ La configuración utiliza:
 
 Se permite un archivo por solicitud.
 
-Los archivos que superan este límite generan:
+Un archivo superior al tamaño máximo genera:
 
 ```text
 HTTP 413
@@ -1260,7 +2046,7 @@ FILE_TOO_LARGE
 
 ### Nombres únicos
 
-Para evitar colisiones entre archivos, se utiliza `randomUUID()`.
+Se utiliza `randomUUID()` para generar nombres de almacenamiento.
 
 Ejemplo:
 
@@ -1268,9 +2054,7 @@ Ejemplo:
 390f9446-1a84-4294-b0cd-51120118d839.png
 ```
 
-Se conserva el tipo de extensión del archivo original, normalizado a minúsculas.
-
-Esto permite almacenar archivos con nombres originales repetidos sin sobrescribir archivos existentes.
+Esto permite almacenar archivos con nombres originales repetidos sin depender de esos nombres como identificadores físicos.
 
 ### Documentos de usuarios
 
@@ -1293,14 +2077,14 @@ Campos:
 | `documentType` | Text | Tipo de documento |
 | `document` | File | Archivo adjunto |
 
-Valores admitidos para `documentType`:
+Tipos admitidos:
 
 ```text
 user_document
 driver_license
 ```
 
-Ejemplo de solicitud mediante cURL:
+Ejemplo de documento:
 
 ```bash
 curl -X POST "http://localhost:8080/api/users/ID_DEL_USUARIO/documents" \
@@ -1308,7 +2092,7 @@ curl -X POST "http://localhost:8080/api/users/ID_DEL_USUARIO/documents" \
   -F "document=@documento.pdf"
 ```
 
-Ejemplo de carga de una licencia:
+Ejemplo de licencia:
 
 ```bash
 curl -X POST "http://localhost:8080/api/users/ID_DEL_USUARIO/documents" \
@@ -1316,32 +2100,24 @@ curl -X POST "http://localhost:8080/api/users/ID_DEL_USUARIO/documents" \
   -F "document=@licencia.pdf"
 ```
 
-El servicio verifica la existencia del usuario y registra los metadatos del documento en el arreglo `documents`.
+Reemplazar `ID_DEL_USUARIO` por un identificador existente.
 
-Los documentos generales se almacenan en:
+Los archivos indicados deben existir en la computadora desde la cual se ejecuta cURL.
 
-```text
-uploads/user-documents/
-```
+### Proceso de carga de documentos
 
-Las licencias se almacenan en:
+1. Validar el identificador y la existencia del usuario.
+2. Recibir el archivo mediante Multer.
+3. Validar el formato declarado y el tamaño.
+4. Generar un nombre único.
+5. Almacenar temporalmente el archivo.
+6. Validar el tipo de documento.
+7. Trasladar el archivo a su directorio definitivo.
+8. Generar la ruta relativa.
+9. Registrar los metadatos mediante una actualización atómica.
+10. Devolver el usuario actualizado.
 
-```text
-uploads/driver-licenses/
-```
-
-El proceso de carga:
-
-1. Multer recibe el archivo.
-2. Valida la extensión, el tipo MIME declarado y el tamaño.
-3. Genera un nombre único.
-4. Almacena temporalmente el archivo.
-5. El servicio valida el tipo de documento.
-6. Verifica el identificador y la existencia del usuario.
-7. Traslada el archivo a su carpeta definitiva.
-8. Genera la ruta relativa de almacenamiento.
-9. Registra los metadatos en MongoDB.
-10. Devuelve el usuario actualizado con HTTP `200`.
+La operación exitosa devuelve HTTP `200`.
 
 ### Comprobantes de entregas
 
@@ -1363,7 +2139,7 @@ Campo requerido:
 |---|---|---|
 | `proof` | File | Comprobante de entrega |
 
-Ejemplo de solicitud mediante cURL:
+Ejemplo:
 
 ```bash
 curl -X POST "http://localhost:8080/api/deliveries/ID_DE_LA_ENTREGA/proof" \
@@ -1376,44 +2152,29 @@ Los archivos se almacenan en:
 uploads/delivery-proofs/
 ```
 
-Los metadatos se incorporan al arreglo `proofs` de la entrega.
+Los metadatos se incorporan al arreglo `proofs`.
 
-Una entrega puede almacenar varios comprobantes.
+Una entrega puede contener múltiples comprobantes, cargados mediante solicitudes individuales.
 
-La carga de comprobantes no modifica automáticamente el estado de la entrega.
+La carga no modifica automáticamente el estado de la entrega.
 
-La operación exitosa devuelve HTTP `200` junto con la entrega actualizada.
+La operación exitosa devuelve HTTP `200`.
 
 ### Persistencia de metadatos
 
-Los archivos se almacenan físicamente en el servidor.
-
-MongoDB conserva los metadatos asociados a cada archivo.
-
-Los campos registrados incluyen:
+Los documentos y comprobantes utilizan los siguientes campos:
 
 | Campo | Descripción |
 |---|---|
-| `originalName` | Nombre original del archivo |
-| `fileName` | Nombre único generado |
-| `path` | Ruta relativa al directorio `uploads/` |
+| `originalName` | Nombre original |
+| `fileName` | Nombre único de almacenamiento |
+| `path` | Ruta relativa |
 | `mimeType` | Tipo MIME |
 | `size` | Tamaño en bytes |
 | `documentType` | Categoría del documento |
 | `uploadedAt` | Fecha de carga |
 
-Estos metadatos se incorporan a los modelos:
-
-```text
-src/models/user.model.js
-src/models/delivery.model.js
-```
-
-Los documentos de usuarios se almacenan en `documents`.
-
-Los comprobantes de entregas se almacenan en `proofs`.
-
-Ejemplo de metadatos de un documento:
+Ejemplo:
 
 ```json
 {
@@ -1423,25 +2184,27 @@ Ejemplo de metadatos de un documento:
   "mimeType": "application/pdf",
   "size": 245760,
   "documentType": "user_document",
-  "uploadedAt": "2026-11-24T13:00:00.000Z"
+  "uploadedAt": "2026-12-03T12:00:00.000Z"
 }
+```
+
+Los metadatos de usuarios se almacenan en:
+
+```text
+User.documents
+```
+
+Los metadatos de entregas se almacenan en:
+
+```text
+Delivery.proofs
 ```
 
 ### Rutas relativas y portabilidad
 
-Los metadatos de los nuevos archivos se almacenan utilizando rutas relativas al directorio principal `uploads/`.
+Los metadatos de las nuevas cargas utilizan rutas relativas al directorio `uploads/`.
 
-Anteriormente, las rutas incluían la ubicación absoluta del archivo dentro del sistema operativo.
-
-Ejemplo de una ruta absoluta:
-
-```text
-C:\Users\Usuario\Proyecto\uploads\user-documents\documento.pdf
-```
-
-Este formato depende de la ubicación física del proyecto y del sistema operativo utilizado.
-
-El formato actual utiliza rutas relativas:
+Ejemplos:
 
 ```text
 user-documents/documento.pdf
@@ -1449,71 +2212,115 @@ driver-licenses/licencia.pdf
 delivery-proofs/comprobante.png
 ```
 
-Las rutas almacenadas no incluyen:
+Las rutas no incluyen:
 
-- La letra de la unidad de almacenamiento.
-- El nombre del usuario del sistema operativo.
-- La ubicación absoluta del proyecto.
-- El prefijo `uploads/`.
+- Letra de unidad.
+- Nombre del usuario del sistema operativo.
+- Ubicación absoluta del proyecto.
+- Prefijo `uploads/`.
 
-Además, se utilizan separadores `/` independientemente del sistema operativo.
+Los separadores se normalizan utilizando `/`.
 
-Esto permite:
+Esto mejora la portabilidad entre Windows, Linux y macOS.
 
-- Mejorar la portabilidad entre Windows, Linux y macOS.
-- Trasladar el proyecto a diferentes directorios.
-- Evitar almacenar información innecesaria del entorno local.
-- Mantener los metadatos independientes de la ubicación física del proyecto.
-
-Para conservar el acceso a los archivos al trasladar el proyecto, también debe trasladarse el contenido correspondiente del directorio `uploads/`.
-
-### Funciones auxiliares de almacenamiento
-
-El middleware centraliza las operaciones relacionadas con las rutas mediante funciones auxiliares.
-
-Archivo:
-
-```text
-src/middlewares/upload.middleware.js
-```
+### Funciones auxiliares
 
 #### getRelativeUploadPath
 
-Convierte una ruta absoluta del sistema de archivos en una ruta relativa al directorio `uploads/`.
-
-También normaliza los separadores para mantener un formato consistente entre sistemas operativos.
+Convierte una ruta física en una ruta relativa al directorio de almacenamiento.
 
 #### resolveUploadPath
 
-Resuelve una ruta almacenada a su ubicación absoluta dentro del directorio `uploads/`.
+Resuelve una ruta relativa a su ubicación física dentro de `uploads/`.
 
-Permite utilizar los metadatos persistidos para realizar operaciones sobre los archivos físicos.
+Las funciones realizan comprobaciones de rutas para rechazar intentos de salir del directorio de almacenamiento.
 
-Las funciones verifican que las rutas resueltas permanezcan, a nivel de ruta, dentro del directorio de almacenamiento.
-
-Las rutas que intentan salir de dicho directorio son rechazadas mediante un error de validación.
+Estas comprobaciones se realizan a nivel de ruta y no sustituyen mecanismos adicionales de protección frente a enlaces simbólicos.
 
 ### Compatibilidad con registros anteriores
 
-La modificación del formato de almacenamiento se aplica a los nuevos archivos cargados.
+Los archivos registrados antes de implementar rutas relativas pueden conservar rutas absolutas en MongoDB.
 
-Los documentos registrados antes de esta actualización pueden conservar rutas absolutas en MongoDB.
+Estos registros no se migran automáticamente.
 
-Estos registros no se modifican automáticamente.
+Para trasladar archivos existentes a otro entorno puede ser necesario:
 
-En caso de trasladar datos existentes a otro entorno, puede ser necesario realizar una migración de sus metadatos y copiar los archivos físicos correspondientes.
+- Migrar los metadatos anteriores.
+- Copiar los archivos físicos correspondientes.
+- Conservar la estructura de directorios.
 
-### Protección de documentos y comprobantes
+Las rutas relativas mejoran la portabilidad de los metadatos, pero no trasladan automáticamente los archivos físicos.
 
-Los arreglos `documents` y `proofs` contienen metadatos generados durante el proceso de carga.
+### Actualizaciones atómicas
 
-Para evitar modificaciones directas de estos campos, los servicios rechazan solicitudes PUT que intenten reemplazar dichos arreglos.
+Durante el Módulo 8 se reemplazaron las actualizaciones del arreglo completo por operaciones atómicas de MongoDB.
 
-Ejemplo de solicitud no permitida:
+Para documentos de usuarios:
 
-```http
-PUT /api/users/:id
+```javascript
+{
+  $push: {
+    documents: document
+  }
+}
 ```
+
+Para comprobantes de entregas:
+
+```javascript
+{
+  $push: {
+    proofs: proof
+  }
+}
+```
+
+Los repositories ejecutan estas operaciones mediante métodos específicos de actualización.
+
+Se utilizan opciones de Mongoose para devolver el documento actualizado y ejecutar las validaciones correspondientes.
+
+#### Beneficio frente a concurrencia
+
+Anteriormente, varias solicitudes podían leer el mismo arreglo y posteriormente sobrescribir sus modificaciones.
+
+La utilización de `$push` evita reemplazar el arreglo completo al incorporar un nuevo elemento.
+
+Ejemplo conceptual:
+
+```text
+Estado inicial:
+[A]
+
+Solicitud 1:
+$push B
+
+Solicitud 2:
+$push C
+
+Resultado:
+[A, B, C]
+```
+
+El orden de los nuevos elementos puede variar según el orden de ejecución.
+
+Se incorporaron pruebas concurrentes para verificar:
+
+- Conservación de documentos anteriores.
+- Conservación de comprobantes anteriores.
+- Registro de todos los archivos nuevos.
+- Existencia física de los archivos.
+- Unicidad de nombres.
+- Conservación de las demás propiedades del recurso.
+
+La atomicidad corresponde a la actualización del documento en MongoDB.
+
+No constituye una transacción conjunta entre MongoDB y el sistema de archivos.
+
+### Protección de metadatos
+
+Los arreglos `documents` y `proofs` no pueden establecerse directamente mediante solicitudes POST o PUT de los recursos principales.
+
+Ejemplo de actualización no permitida:
 
 ```json
 {
@@ -1521,15 +2328,21 @@ PUT /api/users/:id
 }
 ```
 
-Ejemplo de solicitud no permitida para entregas:
-
-```http
-PUT /api/deliveries/:id
-```
+Ejemplo de actualización no permitida:
 
 ```json
 {
   "proofs": []
+}
+```
+
+También se rechazan operadores enviados por el cliente, como:
+
+```json
+{
+  "$push": {
+    "documents": {}
+  }
 }
 ```
 
@@ -1540,223 +2353,1208 @@ HTTP 400
 VALIDATION_ERROR
 ```
 
-Los endpoints específicos de carga son los mecanismos previstos para asociar nuevos archivos a usuarios y entregas.
-
-Las pruebas automatizadas verifican que los metadatos existentes permanezcan intactos después de estas solicitudes rechazadas.
+Los operadores de actualización utilizados internamente por los repositories no se exponen como propiedades autorizadas en las solicitudes HTTP.
 
 ### Limpieza de archivos ante errores
 
 Si una operación falla después de que Multer recibe el archivo, el servicio intenta eliminar el archivo físico generado.
 
-Esto contempla situaciones como:
+La eliminación se realiza mediante operaciones asincrónicas de `node:fs/promises`.
 
-- Usuario inexistente.
-- Entrega inexistente.
-- Identificador inválido.
-- Tipo de documento inválido.
-- Error durante la persistencia de metadatos.
+Esto permite reducir la acumulación de archivos huérfanos.
 
-Para eliminar el archivo se utiliza su ruta física proporcionada por Multer.
+Cuando un archivo ya no existe, el error `ENOENT` se contempla durante la limpieza correspondiente.
 
-Esta ruta es independiente de la ruta relativa persistida en MongoDB.
+Si ocurre otro error de limpieza, se registra mediante Winston.
 
-Si la eliminación falla, el error de limpieza se registra mediante Winston.
+La implementación realiza una limpieza de mejor esfuerzo y no garantiza atomicidad entre la base de datos y el almacenamiento físico.
 
-El objetivo es reducir la acumulación de archivos huérfanos y mantener la consistencia entre el almacenamiento local y MongoDB.
+### Errores de carga
 
-### Manejo de errores
+| Código | HTTP |
+|---|---:|
+| `FILE_REQUIRED` | 400 |
+| `INVALID_FILE_TYPE` | 400 |
+| `FILE_TOO_LARGE` | 413 |
+| `INVALID_FILE_FIELD` | 400 |
+| `INVALID_DOCUMENT_TYPE` | 400 |
+| `VALIDATION_ERROR` | 400 |
+| `INVALID_ID` | 400 |
+| `INVALID_DELIVERY_ID` | 400 |
+| `USER_NOT_FOUND` | 404 |
+| `DELIVERY_NOT_FOUND` | 404 |
+| `FILE_UPLOAD_ERROR` | 500 |
 
-El middleware global transforma los errores de carga en respuestas HTTP consistentes.
+### Pruebas mediante Swagger
 
-| Código | HTTP | Descripción |
-|---|---|---|
-| `FILE_REQUIRED` | 400 | No se adjuntó un archivo |
-| `INVALID_FILE_TYPE` | 400 | Formato no permitido |
-| `FILE_TOO_LARGE` | 413 | Archivo demasiado grande |
-| `INVALID_FILE_FIELD` | 400 | Nombre del campo incorrecto |
-| `INVALID_DOCUMENT_TYPE` | 400 | Tipo de documento inválido |
-| `VALIDATION_ERROR` | 400 | Error de validación |
-| `INVALID_ID` | 400 | Identificador de usuario inválido |
-| `INVALID_DELIVERY_ID` | 400 | Identificador de entrega inválido |
-| `USER_NOT_FOUND` | 404 | Usuario inexistente |
-| `DELIVERY_NOT_FOUND` | 404 | Entrega inexistente |
-| `FILE_UPLOAD_ERROR` | 500 | Error de carga |
+1. Iniciar la aplicación.
+2. Abrir Swagger UI.
+3. Obtener el ID de un usuario o entrega existente.
+4. Seleccionar el endpoint de carga.
+5. Presionar `Try it out`.
+6. Completar los campos correspondientes.
+7. Adjuntar un archivo permitido.
+8. Ejecutar la solicitud.
+9. Revisar el código HTTP y los metadatos.
+
+Las cargas válidas, inválidas y concurrentes también se encuentran contempladas en la suite de testing.
+
+---
+
+## Performance y escalabilidad
+
+Durante el Módulo 8 se incorporaron optimizaciones orientadas a mejorar el comportamiento de la API frente a un mayor volumen de datos y solicitudes.
+
+### Objetivos
+
+- Limitar la cantidad de registros por solicitud.
+- Evitar respuestas innecesariamente grandes.
+- Mejorar las consultas a MongoDB.
+- Incorporar filtros reutilizables.
+- Facilitar el uso de índices.
+- Reducir operaciones bloqueantes.
+- Mejorar el comportamiento de cargas concurrentes.
+- Diferenciar la configuración según el entorno.
+- Preparar la aplicación para ejecutarse mediante contenedores.
+
+### Paginación
+
+Se incorporó paginación en:
+
+```http
+GET /api/users
+GET /api/orders
+GET /api/deliveries
+```
+
+Parámetros:
+
+| Parámetro | Valor predeterminado | Restricción |
+|---|---:|---|
+| `page` | 1 | Entero mayor o igual a 1 |
+| `limit` | 10 | Entero entre 1 y 100 |
 
 Ejemplo:
+
+```http
+GET /api/users?page=2&limit=5
+```
+
+La validación de paginación se encuentra centralizada y es reutilizada por los servicios.
+
+Se rechazan:
+
+- Valores negativos.
+- Valores iguales a cero.
+- Valores no enteros.
+- Valores no numéricos.
+- Parámetros repetidos.
+- Arrays.
+- Objetos.
+- Límites superiores a 100.
+
+Los valores inválidos generan:
+
+```text
+HTTP 400
+VALIDATION_ERROR
+```
+
+### Formato de respuesta paginada
+
+Ejemplo ilustrativo:
+
+```json
+{
+  "status": "success",
+  "payload": [
+    {
+      "_id": "671a2b3c4d5e6f7890123456",
+      "firstName": "Juan",
+      "lastName": "Perez",
+      "email": "juan@example.com",
+      "role": "customer"
+    }
+  ],
+  "pagination": {
+    "total": 12,
+    "page": 1,
+    "limit": 1,
+    "totalPages": 12
+  }
+}
+```
+
+### Metadatos de paginación
+
+| Campo | Descripción |
+|---|---|
+| `total` | Cantidad total de registros que coinciden con el filtro |
+| `page` | Página solicitada |
+| `limit` | Cantidad máxima por página |
+| `totalPages` | Cantidad total de páginas disponibles |
+
+El total de páginas se calcula a partir de la cantidad de registros y el límite solicitado.
+
+Si no existen registros para una página determinada, se devuelve un arreglo vacío.
+
+### Implementación de consultas paginadas
+
+Los repositories utilizan operaciones como:
+
+```javascript
+.sort({ _id: 1 })
+.skip((page - 1) * limit)
+.limit(limit)
+.lean()
+```
+
+También utilizan:
+
+```javascript
+countDocuments(filter)
+```
+
+Para obtener la cantidad total de documentos que coinciden con los filtros.
+
+Las consultas de registros y conteo se ejecutan concurrentemente mediante `Promise.all()`.
+
+El ordenamiento por `_id` proporciona un criterio consistente para la paginación.
+
+La estrategia actual utiliza paginación por desplazamiento mediante `skip()` y `limit()`.
+
+Para volúmenes muy grandes o páginas profundas podría evaluarse posteriormente la paginación mediante cursores.
+
+### Filtros
+
+#### Usuarios
+
+| Filtro | Valores |
+|---|---|
+| `role` | `admin`, `customer`, `driver`, `store` |
+
+Ejemplo:
+
+```http
+GET /api/users?role=driver&page=1&limit=5
+```
+
+#### Pedidos
+
+| Filtro | Valores |
+|---|---|
+| `status` | Estados válidos de pedidos |
+| `priority` | `low`, `normal`, `high` |
+| `customer` | ObjectId del cliente |
+
+Ejemplo:
+
+```http
+GET /api/orders?status=created&priority=high&page=1&limit=10
+```
+
+#### Entregas
+
+| Filtro | Valores |
+|---|---|
+| `status` | Estados válidos de entregas |
+| `priority` | `low`, `normal`, `high` |
+| `driver` | ObjectId del repartidor |
+
+Ejemplo:
+
+```http
+GET /api/deliveries?status=assigned&priority=normal&page=1&limit=10
+```
+
+### Validación de filtros
+
+Los filtros se construyen explícitamente dentro de los servicios.
+
+No se utiliza directamente el objeto completo de parámetros HTTP como filtro de MongoDB.
+
+Se rechazan valores inválidos en los filtros admitidos, incluyendo:
+
+- Arrays.
+- Objetos.
+- Operadores NoSQL.
+- Valores repetidos.
+- Estados inexistentes.
+- Roles inexistentes.
+- Prioridades inexistentes.
+- Identificadores inválidos.
+
+Los filtros por identificador requieren ObjectId válidos de MongoDB.
+
+### Optimización mediante lean()
+
+Se utiliza `lean()` en consultas de lectura de listados.
+
+Esto permite obtener objetos JavaScript simples en lugar de documentos completos de Mongoose.
+
+Beneficios:
+
+- Menor procesamiento de objetos.
+- Menor consumo de memoria asociado a la hidratación.
+- Respuestas de lectura más livianas.
+- Eliminación de funcionalidades de documento que no son necesarias para los listados.
+
+Las operaciones que requieren documentos de Mongoose mantienen el comportamiento correspondiente.
+
+### Consultas concurrentes
+
+Cuando dos consultas son independientes, se utiliza `Promise.all()`.
+
+Por ejemplo:
+
+```javascript
+const [users, total] = await Promise.all([
+  usersQuery,
+  countQuery
+]);
+```
+
+Esto permite ejecutar ambas operaciones sin esperar innecesariamente a que finalice una antes de iniciar la otra.
+
+No implica que ambas consultas formen parte de una misma transacción o snapshot consistente.
+
+### Proyecciones
+
+Las consultas seleccionan los campos necesarios mediante `select()` y las opciones de `populate()`.
+
+El objetivo es evitar transferir información que no se necesita en cada respuesta.
+
+### Optimización de listados
+
+#### Usuarios
+
+Los listados no incluyen:
+
+- Contraseña.
+- Documentos asociados.
+- Campo interno de versionado `__v`.
+
+Los documentos pueden consultarse mediante el endpoint individual.
+
+#### Pedidos
+
+Los listados incluyen:
+
+- Información del pedido.
+- Datos resumidos del cliente.
+- Información resumida de la entrega asociada.
+
+Se excluyen:
+
+- Contraseñas.
+- Comprobantes de la entrega.
+- Campos internos de versionado correspondientes.
+
+#### Entregas
+
+Los listados incluyen:
+
+- Información de la entrega.
+- Información del pedido asociado.
+- Datos resumidos del repartidor.
+
+Se excluyen:
+
+- Contraseñas.
+- Documentos de repartidores.
+- Comprobantes de entrega.
+- Campos internos de versionado correspondientes.
+
+### Consultas individuales
+
+Los endpoints individuales conservan información más detallada del recurso.
+
+Esto permite utilizar listados optimizados sin perder acceso a información necesaria en consultas específicas.
+
+### Índices de MongoDB
+
+Se revisaron e incorporaron índices para acompañar los principales patrones de búsqueda y ordenamiento.
+
+| Modelo | Índice | Finalidad |
+|---|---|---|
+| User | `email` único | Evitar emails duplicados |
+| User | `role`, `_id` | Filtrado por rol y ordenamiento |
+| Order | `customer`, `_id` | Filtrado por cliente y ordenamiento |
+| Order | `status`, `_id` | Filtrado por estado y ordenamiento |
+| Delivery | `order` único | Evitar entregas duplicadas |
+| Delivery | `driver`, `_id` | Filtrado por repartidor y ordenamiento |
+| Delivery | `status`, `_id` | Filtrado por estado y ordenamiento |
+
+Los índices se encuentran definidos en los modelos correspondientes.
+
+La combinación de filtros, ordenamiento y paginación permite aprovechar estos índices en los patrones de consulta contemplados.
+
+### Verificación de índices
+
+Durante la revisión se utilizaron herramientas de análisis de consultas de MongoDB Compass.
+
+Se revisaron planes de ejecución para consultas representativas.
+
+El objetivo fue comprobar el aprovechamiento de los índices y evitar ordenamientos o recorridos completos innecesarios cuando el patrón de consulta permite utilizar un índice.
+
+La elección del plan de ejecución depende de MongoDB, los filtros utilizados, la distribución de los datos y los índices disponibles.
+
+No se realizaron pruebas de carga masiva ni benchmarks destinados a establecer una capacidad máxima de solicitudes por segundo.
+
+### Reducción del tamaño de las respuestas
+
+Las principales medidas aplicadas fueron:
+
+- Límite máximo de 100 registros por solicitud.
+- Exclusión de contraseñas.
+- Exclusión de documentos de los listados.
+- Exclusión de comprobantes de los listados.
+- Selección de campos mediante proyecciones.
+- Representaciones resumidas de relaciones.
+- Separación entre listados y consultas individuales.
+
+### Event loop y operaciones asincrónicas
+
+Las operaciones de archivos utilizan `node:fs/promises`.
+
+Entre las operaciones contempladas se encuentran:
+
+- Creación de directorios.
+- Traslado de documentos.
+- Eliminación de archivos.
+
+Ejemplos de métodos utilizados:
+
+```javascript
+await fs.mkdir(directory, {
+  recursive: true
+});
+```
+
+```javascript
+await fs.rename(sourcePath, destinationPath);
+```
+
+```javascript
+await fs.unlink(filePath);
+```
+
+El objetivo es evitar operaciones sincrónicas de filesystem dentro de los flujos de procesamiento de solicitudes.
+
+Esto reduce el bloqueo innecesario del event loop durante operaciones de entrada y salida.
+
+### Optimización del almacenamiento
+
+Multer utiliza almacenamiento en disco.
+
+Se establecen límites de tamaño y cantidad de archivos por solicitud.
+
+Los archivos se mantienen fuera del repositorio.
+
+MongoDB almacena los metadatos correspondientes en lugar del contenido binario completo de los documentos.
+
+### Preparación para escalabilidad
+
+Las medidas incorporadas permiten mejorar el comportamiento de la aplicación y facilitan su despliegue mediante contenedores.
+
+La aplicación todavía utiliza almacenamiento local para logs y archivos.
+
+Por lo tanto, un despliegue horizontal con múltiples instancias requeriría resolver la persistencia y disponibilidad compartida de esos archivos.
+
+---
+
+## Validaciones y protección de datos
+
+Durante la auditoría técnica del Módulo 8 se reforzaron las validaciones de los recursos principales.
+
+### Campos autorizados de usuarios
+
+#### Creación
+
+```text
+firstName
+lastName
+email
+password
+role
+```
+
+#### Actualización
+
+```text
+firstName
+lastName
+email
+password
+```
+
+No se permite modificar directamente:
+
+- Rol.
+- Documentos.
+- Identificador.
+- Fechas internas.
+- Propiedades no autorizadas.
+
+La modificación directa del rol genera:
+
+```text
+HTTP 403
+USER_ROLE_UPDATE_FORBIDDEN
+```
+
+Las propiedades desconocidas generan:
+
+```text
+HTTP 400
+VALIDATION_ERROR
+```
+
+### Campos autorizados de pedidos
+
+#### Creación
+
+```text
+customer
+items
+deliveryAddress
+declaredValue
+priority
+```
+
+#### Actualización
+
+```text
+status
+priority
+```
+
+Los siguientes campos se encuentran protegidos durante la actualización:
+
+```text
+customer
+items
+total
+shippingCost
+declaredValue
+delivery
+```
+
+Los intentos de modificación directa de estos campos generan:
+
+```text
+HTTP 403
+ORDER_PROTECTED_FIELDS
+```
+
+Otros campos no autorizados generan `VALIDATION_ERROR`.
+
+### Campos autorizados de entregas
+
+#### Creación
+
+```text
+order
+driver
+priority
+```
+
+#### Actualización
+
+```text
+driver
+status
+priority
+```
+
+No se permite modificar directamente:
+
+```text
+order
+proofs
+assignedAt
+deliveredAt
+```
+
+El intento de cambiar directamente el pedido asociado genera:
+
+```text
+HTTP 400
+DELIVERY_ORDER_CHANGE_FORBIDDEN
+```
+
+La modificación de otras propiedades no autorizadas genera `VALIDATION_ERROR`.
+
+### Protección frente a operadores MongoDB
+
+Los servicios rechazan propiedades de actualización enviadas mediante operadores no autorizados.
+
+Ejemplos:
+
+```text
+$set
+$push
+$unset
+$inc
+```
+
+Ejemplo de solicitud no permitida:
+
+```json
+{
+  "$set": {
+    "role": "admin"
+  }
+}
+```
+
+Otro ejemplo:
+
+```json
+{
+  "$inc": {
+    "total": 1000
+  }
+}
+```
+
+Estos intentos generan:
+
+```text
+HTTP 400
+VALIDATION_ERROR
+```
+
+### Normalización de emails
+
+Durante la creación y actualización de usuarios:
+
+- Se eliminan espacios externos.
+- Se convierte el email a minúsculas.
+- Se comprueba la existencia de duplicados.
+
+La restricción única de MongoDB complementa las verificaciones de aplicación.
+
+### Validación de identificadores
+
+Las operaciones utilizan validaciones estrictas de identificadores de MongoDB.
+
+Los servicios comprueban los identificadores necesarios antes de utilizarlos en operaciones de persistencia.
+
+### Alcance de las protecciones
+
+Estas medidas protegen determinadas reglas de negocio, campos internos y operaciones de persistencia.
+
+No sustituyen un sistema completo de autenticación, autorización, control de acceso o protección perimetral para una API pública.
+
+---
+
+## Docker
+
+Durante el Módulo 8 se incorporó una configuración de Docker para construir y ejecutar ShipNow en un entorno Linux aislado.
+
+### Objetivos
+
+- Reproducir el entorno de ejecución.
+- Separar la aplicación del sistema operativo anfitrión.
+- Utilizar una versión definida de Node.js.
+- Instalar únicamente las dependencias de producción.
+- Excluir archivos sensibles.
+- Ejecutar la aplicación con un usuario sin privilegios.
+- Facilitar el despliegue.
+- Verificar el comportamiento real en producción.
+
+### Docker Desktop
+
+Para utilizar Docker en Windows se puede instalar Docker Desktop.
+
+Documentación oficial:
+
+https://docs.docker.com/desktop/setup/install/windows-install/
+
+Se recomienda utilizar el motor de contenedores Linux mediante WSL 2.
+
+Verificar la instalación:
+
+```bash
+docker --version
+```
+
+```bash
+docker compose version
+```
+
+Comprobar el funcionamiento del motor:
+
+```bash
+docker run hello-world
+```
+
+Resultado esperado:
+
+```text
+Hello from Docker!
+This message shows that your installation appears to be working correctly.
+```
+
+Docker Compose no es necesario para ejecutar la implementación actual.
+
+### Dockerfile
+
+El archivo se encuentra en la raíz del proyecto:
+
+```text
+Dockerfile
+```
+
+Contenido:
+
+```dockerfile
+# Imagen oficial de Node.js LTS.
+FROM node:24-trixie-slim
+
+# Directorio de trabajo dentro del contenedor.
+WORKDIR /app
+
+# Configuración del entorno de producción.
+ENV NODE_ENV=production
+
+# Copiar los archivos de dependencias.
+COPY package.json package-lock.json ./
+
+# Instalar únicamente las dependencias de producción.
+RUN npm ci --omit=dev
+
+# Copiar el código fuente de la aplicación.
+COPY --chown=node:node src ./src
+
+# Crear los directorios necesarios para logs y archivos.
+RUN mkdir -p logs uploads \
+    && chown -R node:node logs uploads
+
+# Ejecutar la aplicación con un usuario sin privilegios.
+USER node
+
+# Documentar el puerto utilizado por la API.
+EXPOSE 8080
+
+# Iniciar el servidor.
+CMD ["node", "src/server.js"]
+```
+
+### Explicación del Dockerfile
+
+| Instrucción | Función |
+|---|---|
+| `FROM` | Define la imagen base |
+| `WORKDIR` | Establece el directorio de trabajo |
+| `ENV` | Configura el entorno |
+| `COPY` | Copia archivos necesarios |
+| `RUN` | Ejecuta instrucciones de construcción |
+| `USER` | Define el usuario de ejecución |
+| `EXPOSE` | Documenta el puerto del contenedor |
+| `CMD` | Establece el comando de inicio |
+
+### Imagen base
+
+```dockerfile
+FROM node:24-trixie-slim
+```
+
+Se utiliza una imagen oficial de Node.js 24 LTS basada en Debian 13 Trixie Slim.
+
+Esta imagen proporciona el entorno necesario para ejecutar la aplicación.
+
+### Instalación de dependencias
+
+```dockerfile
+RUN npm ci --omit=dev
+```
+
+Se utilizan las versiones registradas en `package-lock.json`.
+
+Se excluyen las dependencias de desarrollo, incluyendo:
+
+- Nodemon.
+- Mocha.
+- Chai.
+- Supertest.
+- cross-env.
+- mongodb-memory-server.
+
+Esto evita incorporar herramientas innecesarias en la imagen de producción.
+
+### Caché de construcción
+
+Los archivos de dependencias se copian antes del código fuente.
+
+De esta manera, Docker puede reutilizar la capa de instalación de dependencias cuando `package.json` y `package-lock.json` no cambian.
+
+### Usuario sin privilegios
+
+La aplicación se ejecuta mediante:
+
+```dockerfile
+USER node
+```
+
+Esto evita ejecutar el proceso principal como usuario `root`.
+
+Los directorios de logs y uploads se preparan con los permisos correspondientes.
+
+### Construcción de la imagen
+
+Con Docker iniciado, ejecutar desde la raíz del proyecto:
+
+```bash
+docker build --pull -t shipnow-api:1.0.0 .
+```
+
+Donde:
+
+- `docker build` construye la imagen.
+- `--pull` comprueba si hay una versión más reciente de la imagen base.
+- `-t` asigna nombre y etiqueta.
+- `shipnow-api` es el nombre.
+- `1.0.0` es la versión.
+- `.` utiliza el directorio actual como contexto.
+
+### Verificar la imagen
+
+```bash
+docker images shipnow-api
+```
+
+El comando muestra el repositorio, la etiqueta, el identificador y el tamaño de la imagen local. El identificador y el tamaño pueden variar según el entorno y las versiones utilizadas durante la construcción.
+
+### Configuración externa
+
+Las credenciales de MongoDB no se incluyen en la imagen.
+
+El archivo `.env` se proporciona externamente al ejecutar el contenedor.
+
+Esto permite reutilizar la misma imagen con diferentes configuraciones.
+
+Ejemplo:
+
+```env
+PORT=8080
+MONGODB_URI=URI_DE_MONGODB
+NODE_ENV=production
+LOG_LEVEL=info
+```
+
+La URI debe corresponder a una instancia de MongoDB accesible desde el contenedor.
+
+Cuando se utiliza MongoDB Atlas, la configuración de acceso de red debe permitir la conexión desde el entorno correspondiente.
+
+### Ejecutar el contenedor
+
+Antes de ejecutar Docker, detener cualquier servidor local que esté utilizando el puerto 8080.
+
+Ejecutar desde la raíz del proyecto:
+
+```bash
+docker run -d \
+  --name shipnow-api \
+  -p 8080:8080 \
+  --env-file .env \
+  -e NODE_ENV=production \
+  -e LOG_LEVEL=info \
+  -e PORT=8080 \
+  shipnow-api:1.0.0
+```
+
+También puede ejecutarse en una sola línea:
+
+```bash
+docker run -d --name shipnow-api -p 8080:8080 --env-file .env -e NODE_ENV=production -e LOG_LEVEL=info -e PORT=8080 shipnow-api:1.0.0
+```
+
+### Parámetros
+
+| Parámetro | Descripción |
+|---|---|
+| `-d` | Ejecuta el contenedor en segundo plano |
+| `--name` | Asigna un nombre al contenedor |
+| `-p 8080:8080` | Publica el puerto |
+| `--env-file .env` | Proporciona variables externas |
+| `-e NODE_ENV=production` | Configura producción |
+| `-e LOG_LEVEL=info` | Configura el nivel de logging |
+| `-e PORT=8080` | Define el puerto interno |
+
+El puerto publicado mediante `-p 8080:8080` puede quedar accesible desde otras interfaces de red del equipo.
+
+Si se desea limitar las pruebas al propio equipo, puede utilizarse:
+
+```text
+-p 127.0.0.1:8080:8080
+```
+
+### Verificar el contenedor
+
+```bash
+docker ps
+```
+
+También puede consultarse específicamente ShipNow:
+
+```bash
+docker ps -a --filter name=shipnow-api
+```
+
+Resultado esperado:
+
+```text
+STATUS: Up
+PORTS: 8080->8080/tcp
+```
+
+### Verificar Health Check
+
+```bash
+curl -i http://localhost:8080/api/health
+```
+
+Respuesta esperada:
+
+```json
+{
+  "status": "ok",
+  "environment": "production",
+  "uptime": 120,
+  "timestamp": "2026-12-03T12:00:00.000Z"
+}
+```
+
+Los valores de fecha y tiempo de ejecución pueden variar.
+
+### Acceder a Swagger
+
+```text
+http://localhost:8080/api/docs
+```
+
+En producción deben aparecer únicamente:
+
+- Users.
+- Orders.
+- Deliveries.
+- Health.
+
+### Verificar endpoints principales
+
+```bash
+curl -i "http://localhost:8080/api/users?page=1&limit=10"
+```
+
+```bash
+curl -i "http://localhost:8080/api/orders?page=1&limit=10"
+```
+
+```bash
+curl -i "http://localhost:8080/api/deliveries?page=1&limit=10"
+```
+
+### Verificar endpoints internos
+
+```bash
+curl -i http://localhost:8080/api/mocks/users
+```
+
+```bash
+curl -i http://localhost:8080/api/logger-test
+```
+
+Resultado esperado en producción:
 
 ```json
 {
   "status": "error",
-  "message": "Es obligatorio adjuntar un archivo",
-  "code": "FILE_REQUIRED"
+  "message": "Ruta no encontrada",
+  "code": "ROUTE_NOT_FOUND"
 }
 ```
 
-### Integración con Winston
-
-Las cargas exitosas generan registros informativos.
-
-Ejemplo:
+Código HTTP esperado:
 
 ```text
-[info] Documento cargado correctamente
+404 Not Found
 ```
 
-Los errores controlados se registran con nivel `warning`.
+### Verificar usuario de ejecución
 
-Los errores inesperados y los fallos durante la limpieza de archivos se registran con nivel `error`.
+```bash
+docker exec shipnow-api whoami
+```
 
-Esto permite mantener un registro de las operaciones realizadas.
-
-### Documentación Swagger
-
-Se actualizaron:
+Resultado esperado:
 
 ```text
-src/docs/users.yaml
-src/docs/deliveries.yaml
-src/docs/schemas.yaml
+node
 ```
 
-Los endpoints utilizan el tipo de contenido:
+### Verificar logs
 
-```yaml
-multipart/form-data
+```bash
+docker exec shipnow-api ls -la logs
 ```
 
-Los archivos se representan mediante:
-
-```yaml
-type: string
-format: binary
-```
-
-Se incorporó el esquema reutilizable:
+Archivos esperados:
 
 ```text
-UploadedDocument
+combined-YYYY-MM-DD.log
+error-YYYY-MM-DD.log
 ```
 
-La documentación incluye:
+Para consultar el contenido de un archivo generado:
 
-- Formatos de archivos permitidos.
-- Tamaño máximo de 5 MB.
-- Normalización de extensiones.
-- Creación automática de directorios.
-- Rutas relativas de almacenamiento.
-- Respuestas HTTP exitosas.
-- Respuestas de error.
-- Metadatos asociados a los archivos.
-- Limpieza de archivos ante errores.
-
-La documentación permite probar la carga de archivos directamente desde Swagger UI.
-
-### Pruebas manuales mediante Swagger
-
-Para verificar manualmente la funcionalidad:
-
-1. Ejecutar `npm run dev`.
-2. Abrir `http://localhost:8080/api/docs`.
-3. Obtener el ID de un usuario existente mediante `GET /api/users`.
-4. Desplegar `POST /api/users/{id}/documents`.
-5. Presionar `Try it out`.
-6. Completar el identificador del usuario.
-7. Seleccionar `user_document` como tipo de documento.
-8. Adjuntar un archivo permitido.
-9. Presionar `Execute`.
-10. Verificar el código HTTP y los metadatos devueltos.
-
-Para probar comprobantes de entregas se utiliza el endpoint:
-
-```http
-POST /api/deliveries/{id}/proof
+```bash
+docker exec shipnow-api cat logs/combined-2026-12-03.log
 ```
 
-### Casos de verificación manual
+Reemplazar la fecha por la correspondiente.
 
-| Caso | HTTP esperado | Resultado esperado |
-|---|---:|---|
-| Archivo permitido de hasta 5 MB | 200 | Carga exitosa |
-| Archivo con extensión no permitida | 400 | `INVALID_FILE_TYPE` |
-| Solicitud sin archivo | 400 | `FILE_REQUIRED` |
-| Tipo de documento inválido | 400 | `INVALID_DOCUMENT_TYPE` |
-| Archivo superior a 5 MB | 413 | `FILE_TOO_LARGE` |
-| Usuario inexistente | 404 | `USER_NOT_FOUND` |
-| Entrega inexistente | 404 | `DELIVERY_NOT_FOUND` |
+El comando `docker logs` permite consultar la salida estándar del contenedor.
 
-Durante la verificación manual posterior a las correcciones se comprobó:
+Los logs de Winston de producción se almacenan en archivos, por lo que no necesariamente aparecen en esa salida.
 
-- Carga exitosa de un archivo JPG mediante Swagger.
-- Respuesta HTTP `200`.
-- Persistencia de metadatos en el usuario.
-- Utilización de rutas relativas en los nuevos archivos.
-- Rechazo de un archivo TXT.
-- Respuesta HTTP `400` con código `INVALID_FILE_TYPE`.
+### Verificar uploads
 
-El caso de archivos superiores a 5 MB se encuentra contemplado en la suite automatizada.
+```bash
+docker exec shipnow-api ls -la uploads
+```
 
-### Tests automatizados de documentos
-
-Archivo:
+Directorios esperados:
 
 ```text
-tests/users/documents.test.js
+delivery-proofs
+driver-licenses
+temp
+user-documents
 ```
 
-Las pruebas verifican:
+### Verificar permisos
 
-1. Subir un documento de usuario correctamente.
-2. Subir una licencia de conducir correctamente.
-3. Rechazar una carga sin archivo.
-4. Rechazar un tipo de documento inválido.
-5. Rechazar formatos no permitidos.
-6. Rechazar archivos superiores a 5 MB.
-7. Devolver HTTP 404 para usuarios inexistentes.
-8. Rechazar nombres de campo incorrectos.
-9. Rechazar identificadores inválidos.
-10. Impedir modificar documentos mediante PUT.
-11. Aceptar extensiones en mayúsculas y normalizar el nombre de almacenamiento.
+```bash
+docker exec shipnow-api sh -c "test -w logs && test -w uploads && echo OK"
+```
 
-Las pruebas de carga exitosa también verifican:
-
-- La existencia física del archivo.
-- La persistencia de sus metadatos.
-- La carpeta de almacenamiento correspondiente.
-- La utilización de rutas relativas.
-- La resolución de las rutas almacenadas.
-
-### Tests automatizados de comprobantes
-
-Archivo:
+Resultado esperado:
 
 ```text
-tests/deliveries/proofs.test.js
+OK
 ```
 
-Se implementaron **10 tests**.
+### Detener el contenedor
 
-Se verifica:
+```bash
+docker stop shipnow-api
+```
 
-1. Subir un comprobante correctamente.
-2. Permitir varios comprobantes por entrega.
-3. Conservar el estado de la entrega.
-4. Rechazar cargas sin archivo.
-5. Rechazar formatos no permitidos.
-6. Rechazar archivos superiores a 5 MB.
-7. Devolver HTTP 404 para entregas inexistentes.
-8. Rechazar nombres de campo incorrectos.
-9. Rechazar identificadores inválidos.
-10. Impedir modificar comprobantes mediante PUT.
+Este comando detiene el contenedor sin eliminarlo.
 
-Las pruebas también verifican la existencia física de los archivos, sus metadatos y la utilización de rutas relativas.
+### Reiniciar un contenedor existente
 
-### Test de creación automática de directorios
+```bash
+docker start shipnow-api
+```
 
-Se incorporó una prueba específica para comprobar que los directorios necesarios se crean automáticamente cuando todavía no existen.
+### Eliminar el contenedor
 
-La prueba permite verificar el funcionamiento de la inicialización del almacenamiento sin depender de la creación manual de carpetas.
+```bash
+docker rm shipnow-api
+```
 
-Los directorios contemplados son:
+El contenedor debe estar detenido antes de utilizar este comando.
+
+### Reconstruir la imagen
+
+Cuando se modifica el código fuente, las dependencias o el Dockerfile, es necesario reconstruir la imagen:
+
+```bash
+docker build --pull -t shipnow-api:1.0.0 .
+```
+
+Para ejecutar la imagen actualizada se debe crear un nuevo contenedor.
+
+Si existe un contenedor anterior con el mismo nombre:
+
+```bash
+docker stop shipnow-api
+docker rm shipnow-api
+```
+
+Luego ejecutar nuevamente el comando `docker run`.
+
+**Importante:** antes de eliminar un contenedor deben respaldarse los archivos que sea necesario conservar.
+
+La configuración actual no utiliza volúmenes persistentes.
+
+### Persistencia de datos
+
+MongoDB se ejecuta externamente al contenedor de ShipNow.
+
+Los registros de la base de datos permanecen en la instancia de MongoDB utilizada.
+
+Sin embargo, los archivos de logs y uploads se almacenan dentro del sistema de archivos del contenedor.
+
+Detener y volver a iniciar el mismo contenedor conserva normalmente esos archivos.
+
+Eliminar el contenedor elimina su almacenamiento local no persistido externamente.
+
+Los metadatos de MongoDB no sustituyen los archivos físicos.
+
+La incorporación de volúmenes persistentes forma parte de las mejoras previstas para el proyecto final.
+
+### Testing y Docker
+
+La imagen actual está orientada exclusivamente a producción.
+
+No contiene:
+
+- Dependencias de desarrollo.
+- Herramientas de testing.
+- Carpeta `tests/`.
+
+Por lo tanto, la suite automatizada se ejecuta localmente mediante:
+
+```bash
+npm test
+```
+
+La ejecución de tests dentro de una imagen específica de testing puede incorporarse posteriormente mediante un Dockerfile multi-stage.
+
+---
+
+## Verificaciones realizadas en Docker
+
+Durante la Pre-entrega 8 se construyó y ejecutó la imagen de ShipNow en un entorno Windows con Docker Desktop y contenedores Linux.
+
+### Entorno utilizado
+
+| Componente | Resultado |
+|---|---|
+| Docker | 27.2.0 |
+| Docker Compose | 2.29.2-desktop.2 |
+| Arquitectura | AMD64 |
+| Imagen base | Node.js 24 Trixie Slim (Debian 13) |
+| Imagen de aplicación | `shipnow-api:1.0.0` |
+| Entorno de aplicación | `production` |
+| Usuario de ejecución | `node` |
+| Puerto publicado | 8080 |
+
+### Construcción de la imagen
+
+Resultados observados:
+
+| Verificación | Resultado |
+|---|---|
+| Etapas de construcción | 11 de 11 completadas |
+| Tiempo observado en la construcción final | 15,9 segundos |
+| Instalación de dependencias | 7,9 segundos |
+| Paquetes indexados por Docker Scout | 422 |
+| Identificador informado por Docker Scout | `c857f89d2711` |
+| Errores de construcción | 0 |
+
+Estos valores corresponden a la construcción realizada durante la verificación y pueden variar en otros equipos.
+
+### Verificación del contenedor
+
+Se comprobó:
+
+- Creación del contenedor.
+- Estado `Up`.
+- Publicación del puerto 8080.
+- Lectura de variables de entorno externas.
+- Ejecución en modo producción.
+- Conexión inicial con MongoDB Atlas.
+- Disponibilidad del endpoint Health.
+
+### Health Check de la verificación inicial
+
+```json
+{
+  "status": "ok",
+  "environment": "production",
+  "uptime": 142,
+  "timestamp": "2026-12-03T12:14:34.487Z"
+}
+```
+
+### Swagger en producción
+
+Se verificó:
+
+- Disponibilidad de Swagger UI.
+- Conservación de los 18 esquemas compartidos.
+- Disponibilidad de 18 operaciones.
+- Exclusión de las categorías Mocks y Logger.
+- Utilización del servidor relativo.
+
+### Consultas principales
+
+Se realizaron consultas reales a MongoDB Atlas desde la API ejecutada dentro del contenedor.
+
+| Endpoint | Resultado observado |
+|---|---|
+| `/api/users` | 12 registros totales |
+| `/api/orders` | 6 registros totales |
+| `/api/deliveries` | 5 registros totales |
+
+Las tres consultas devolvieron `status: success`.
+
+En el listado de usuarios se verificó que el límite predeterminado de 10 registros generó correctamente dos páginas para un total de 12 usuarios.
+
+También se comprobó:
+
+- Paginación.
+- Relaciones mediante `populate()`.
+- Ordenamiento de resultados.
+- Exclusión de contraseñas.
+- Exclusión de documentos de usuarios en listados.
+- Exclusión de comprobantes de entregas en listados.
+- Exclusión de campos internos de versionado.
+
+Las cantidades anteriores corresponden a los datos disponibles en la base al momento de realizar la prueba inicial. Los tres endpoints se verificaron nuevamente con el contenedor actualizado.
+
+### Restricción de endpoints internos
+
+Los endpoints:
+
+```text
+/api/mocks/users
+/api/logger-test
+```
+
+Devolvieron:
+
+```json
+{
+  "status": "error",
+  "message": "Ruta no encontrada",
+  "code": "ROUTE_NOT_FOUND"
+}
+```
+
+Esto permitió comprobar que las rutas internas se encuentran efectivamente deshabilitadas en producción.
+
+### Archivos de logs
+
+Se verificó la creación de:
+
+```text
+combined-2026-12-03.log
+error-2026-12-03.log
+```
+
+También se comprobaron los archivos auxiliares de auditoría de Winston.
+
+En el contenedor actualizado, el archivo combinado tenía 310 bytes y el archivo de errores se encontraba vacío al momento de realizar la verificación.
+
+### Directorios de almacenamiento
+
+Se comprobó la creación automática de:
 
 ```text
 uploads/temp/
@@ -1765,296 +3563,396 @@ uploads/driver-licenses/
 uploads/delivery-proofs/
 ```
 
-### Resumen de tests del Módulo 7
+### Permisos
 
-| Componente | Tests |
-|---|---:|
-| Documentos de usuarios | 11 |
-| Comprobantes de entregas | 10 |
-| Creación automática de directorios | 1 |
-| **Total Módulo 7** | **22** |
+Se verificó:
 
-### Resultado general de testing
+- Usuario de ejecución `node`.
+- Propiedad de los directorios.
+- Permisos de escritura sobre logs y uploads.
 
-| Módulo | Tests |
-|---|---:|
-| Users | 10 |
-| Orders | 14 |
-| Deliveries | 16 |
-| Mocks | 13 |
-| Logger | 4 |
-| Swagger | 4 |
-| User Documents | 11 |
-| Delivery Proofs | 10 |
-| Creación automática de directorios | 1 |
-| **Total** | **83** |
+La comprobación de permisos devolvió:
 
-Para ejecutar todos los tests:
+```text
+OK
+```
+
+### Resultado general
+
+| Verificación | Estado |
+|---|---|
+| Instalación de Docker | Correcta |
+| Motor de Docker | Correcto |
+| Construcción de la imagen | Correcta |
+| Instalación de dependencias | Correcta |
+| Creación del contenedor | Correcta |
+| Ejecución de la API | Correcta |
+| Conexión a MongoDB | Correcta |
+| Health Check | Correcto |
+| Swagger en producción | Correcto |
+| Consultas principales | Correctas |
+| Restricciones de producción | Correctas |
+| Directorios de logs | Correctos |
+| Directorios de uploads | Correctos |
+| Usuario sin privilegios | Correcto |
+| Permisos de escritura | Correctos |
+
+Todas las verificaciones previstas para esta pre-entrega finalizaron correctamente.
+
+Después de actualizar las dependencias, las pruebas automatizadas se ejecutaron nuevamente en el entorno local, obteniendo:
+
+```text
+206 passing
+```
+
+Las verificaciones de Docker contemplaron la disponibilidad de la API, consultas de lectura, configuración, restricciones y permisos.
+
+No se realizó una ejecución completa de la suite automatizada ni una prueba de carga física de archivos dentro del contenedor.
+
+Tras migrar a Debian 13 se eliminó el contenedor anterior, se creó uno nuevo y se verificaron nuevamente Health, Swagger, los tres endpoints de lectura, las restricciones de producción, el usuario de ejecución, los logs, los directorios de uploads y los permisos de escritura de las carpetas principales.
+
+---
+
+## Revisión de seguridad de dependencias e imágenes
+
+Antes de finalizar la Pre-entrega 8 se realizó una revisión adicional de seguridad a partir de una advertencia del editor sobre la imagen base de Docker.
+
+### Herramientas y comandos utilizados
 
 ```bash
+npm audit
+npm audit --omit=dev
+npm explain cross-spawn
+npm update cross-spawn
+npm audit fix
+npm ls express body-parser mongoose qs cross-spawn
 npm test
 ```
 
-Resultado esperado:
-
-```text
-83 passing
-```
-
-Los mensajes `warning` que aparecen durante las pruebas pueden corresponder a errores provocados intencionalmente para verificar el comportamiento de la API.
-
-El resultado final de Mocha permite determinar si todas las pruebas finalizaron correctamente.
-
-### Limpieza de archivos durante testing
-
-Los tests de carga crean archivos temporales para verificar su almacenamiento.
-
-Mediante los hooks correspondientes se eliminan los archivos generados durante las pruebas.
-
-Las rutas relativas almacenadas en los metadatos se resuelven a rutas físicas para verificar y eliminar los archivos.
-
-También se eliminan los documentos temporales de MongoDB.
-
-Esto permite ejecutar las pruebas repetidamente y reducir la acumulación de archivos de testing.
-
-### Seguridad y consideraciones
-
-- Los archivos tienen un tamaño máximo permitido.
-- Se permite un archivo por solicitud.
-- Se restringen las extensiones y tipos MIME declarados.
-- Las extensiones se normalizan a minúsculas.
-- Los nombres de almacenamiento se generan mediante UUID.
-- Los documentos se organizan en carpetas específicas.
-- Los directorios se crean automáticamente.
-- Los archivos cargados no se incluyen en GitHub.
-- Los errores se gestionan mediante el middleware global.
-- Los metadatos se almacenan en MongoDB.
-- Las nuevas rutas persistidas son relativas.
-- Se valida que las rutas resueltas permanezcan dentro del directorio de almacenamiento.
-- Se rechaza la modificación directa de los arreglos `documents` y `proofs` mediante PUT.
-- Se intenta eliminar el archivo físico cuando falla una operación de carga.
-
-Para un entorno de producción se recomienda incorporar:
-
-- Validación del contenido real de los archivos.
-- Análisis de archivos potencialmente maliciosos.
-- Controles de autenticación y autorización.
-- Políticas de acceso a los documentos.
-- Protección adicional frente a manipulaciones de rutas y enlaces simbólicos.
-- Políticas de eliminación y retención de archivos.
-- Copias de seguridad de archivos y metadatos.
-- Almacenamiento externo especializado cuando sea necesario.
-
-## Ejecución reproducible desde cero
-
-Para ejecutar las pruebas en una computadora nueva:
-
-Clonar el repositorio:
-
 ```bash
-git clone https://github.com/C-Lionel/Backend-III_ShipNow.git
+docker scout quickview shipnow-api:1.0.0
+docker scout cves --only-severity critical shipnow-api:1.0.0
+docker scout recommendations shipnow-api:1.0.0
+docker pull --platform linux/amd64 node:24-trixie-slim
+docker scout quickview node:24-trixie-slim
 ```
 
-Ingresar al proyecto:
+Docker Scout requiere autenticación para el análisis realizado en este entorno. No es necesario publicar la imagen de ShipNow en Docker Hub para ejecutarla ni para realizar esta revisión local.
 
-```bash
-cd Backend-III_ShipNow
-```
+### Actualización de dependencias
 
-Instalar todas las dependencias, incluyendo las de desarrollo:
+El análisis inicial de Docker Scout informó una vulnerabilidad crítica (CVE-2026-137199) en `cross-spawn@7.0.6`, dependencia transitiva de Swagger y cross-env. Se actualizó a `7.1.2`, fuera del rango vulnerable informado por Scout.
 
-```bash
-npm ci --include=dev
-```
+Se aplicaron además las correcciones compatibles propuestas por `npm audit fix`, sin utilizar `--force`.
 
-Ejecutar la suite:
+Versiones verificadas después de las actualizaciones:
 
-```bash
-npm test
-```
+| Paquete | Versión instalada |
+|---|---|
+| `cross-spawn` | 7.1.2 |
+| `express` | 4.22.3 |
+| `body-parser` | 1.20.9 |
+| `mongoose` | 8.24.12 |
+| `qs` (producción) | 6.16.2 |
 
-Resultado esperado:
+Se mantuvieron Swagger JSDoc 6, Express 4 y Mongoose 8. Las 206 pruebas automatizadas volvieron a aprobarse localmente.
 
-```text
-83 passing
-```
+### Resultado de npm audit
 
-No es necesario crear un archivo `.env.test` ni configurar una conexión externa de MongoDB para ejecutar estas pruebas.
+| Gravedad | Producción (`--omit=dev`) | Proyecto completo |
+|---|---:|---:|
+| Críticas | 0 | 0 |
+| Altas | 0 | 0 |
+| Moderadas | 3 | 5 |
 
-Tampoco es necesario crear manualmente las carpetas de almacenamiento de archivos.
+Las vulnerabilidades moderadas restantes se relacionan con `glob` y `minimatch` y las dependencias que los utilizan. No se aplicaron degradaciones forzadas de Swagger JSDoc o Mocha para evitar cambios incompatibles sin una evaluación adicional. Los patrones de búsqueda de Swagger se definen en la aplicación, no mediante parámetros de los usuarios; esto limita algunos escenarios de exposición, pero no elimina las vulnerabilidades.
 
-### Aislamiento y limpieza de datos
+### Cambio de imagen base
 
-La suite utiliza dos mecanismos de aislamiento.
+Se comparó la imagen inicial `node:24-bookworm-slim` (Debian 12) con `node:24-trixie-slim` (Debian 13). Se seleccionó Trixie Slim por su menor cantidad de vulnerabilidades detectadas, manteniendo Node.js 24 LTS y una imagen oficial basada en Debian.
 
-**1. Limpieza mediante hooks**
+### Resultados de Docker Scout
 
-Los tests utilizan hooks como `before`, `beforeEach`, `afterEach` y `after` para preparar y eliminar los datos necesarios.
+Resultados observados el 3 de diciembre de 2026:
 
-Las pruebas de carga también contemplan la limpieza de los archivos físicos generados.
+| Gravedad | Imagen inicial | Dependencias actualizadas (Debian 12) | Imagen final (Debian 13) |
+|---|---:|---:|---:|
+| Críticas | 1 | 0 | 0 |
+| Altas | 27 | 24 | 17 |
+| Moderadas | 20 | 17 | 10 |
+| Bajas | 43 | 43 | 28 |
+| Desconocidas | 1 | 1 | 1 |
+| **Total** | **92** | **85** | **56** |
 
-**2. MongoDB temporal**
+La cantidad total de vulnerabilidades detectadas se redujo en 36 (39,1 %). La imagen final contiene 422 paquetes indexados. La imagen base Trixie Slim informó 0 críticas, 17 altas, 7 moderadas, 28 bajas y 1 desconocida.
 
-La instancia creada por `mongodb-memory-server` se inicia al comenzar la suite y se detiene al finalizar.
+### Alcance y riesgos pendientes
 
-Los datos de esa instancia se descartan automáticamente.
+Los resultados corresponden a los análisis realizados en esa fecha y pueden cambiar con nuevas publicaciones de seguridad o actualizaciones de imágenes.
 
-De esta manera:
+Las 17 vulnerabilidades altas restantes coinciden en cantidad con las informadas para la imagen base. No se evaluaron individualmente todas las vulnerabilidades restantes ni la disponibilidad de sus correcciones. Por lo tanto, la imagen no se considera libre de vulnerabilidades ni certificada para un despliegue público.
 
-- No es necesario borrar colecciones manualmente.
-- Las pruebas no necesitan utilizar MongoDB Atlas.
-- Los tests pueden ejecutarse repetidamente.
-- Cada ejecución comienza con una instancia temporal independiente.
-- Los datos de desarrollo permanecen separados de los datos de testing.
+Se conserva Trixie Slim para esta pre-entrega tras verificar nuevamente la API dentro del contenedor. La revisión periódica de dependencias, imágenes y riesgos pendientes deberá continuar antes de un despliegue comercial.
 
-### Pruebas de errores HTTP
+---
 
-La suite comprueba respuestas de error, incluyendo:
+## Exclusión de archivos
 
-- `400` — Datos inválidos.
-- `403` — Operaciones prohibidas.
-- `404` — Recursos inexistentes.
-- `409` — Conflictos.
-- `413` — Archivos demasiado grandes.
+### .gitignore
 
-### Mensajes de Winston durante los tests
-
-Durante la ejecución pueden aparecer mensajes `warning` de Winston.
-
-Estos mensajes pueden corresponder a errores provocados intencionalmente por los tests.
-
-Por sí solos, no representan fallos de la suite.
-
-### Beneficios del testing
-
-- Detectar errores automáticamente.
-- Verificar las reglas de negocio.
-- Comprobar las respuestas HTTP.
-- Validar la persistencia de datos.
-- Comprobar restricciones de seguridad.
-- Reducir pruebas manuales repetitivas.
-- Facilitar futuras modificaciones.
-- Detectar regresiones.
-- Ejecutar pruebas sin credenciales externas.
-- Mantener aislados los datos de desarrollo.
-- Facilitar la reproducción de pruebas en otras computadoras.
-- Verificar la portabilidad de las rutas de almacenamiento.
-- Comprobar la creación automática de directorios.
-
-## Exclusión de archivos mediante Git
-
-El proyecto utiliza `.gitignore` para evitar incorporar archivos innecesarios o sensibles al repositorio.
+El proyecto utiliza `.gitignore` para excluir archivos innecesarios o sensibles del repositorio.
 
 Configuración:
 
 ```gitignore
-node_modules
-npm-debug.log*
-.DS_Store
+node_modules/
+
 .env
-.env.test
+.env.*
+!.env.example
+!.env.test.example
+
+npm-debug.log*
+
 /logs/
 /uploads/
+/coverage/
+/tmp/
+
+*.tmp
+
+.DS_Store
+Thumbs.db
 ```
 
-Esto evita incluir:
+Se conservan los archivos de ejemplo de variables de entorno.
 
+No se incluyen:
+
+- Credenciales.
 - Dependencias instaladas.
-- Variables de entorno.
-- Registros de Winston.
-- Documentos y comprobantes cargados.
-- Archivos temporales del sistema.
+- Logs.
+- Documentos cargados.
+- Comprobantes.
+- Archivos temporales.
+- Resultados de cobertura.
 
-La regla `/uploads/` excluye el directorio completo y todas sus subcarpetas:
-
-```text
-uploads/temp/
-uploads/user-documents/
-uploads/driver-licenses/
-uploads/delivery-proofs/
-```
-
-No es necesario agregar una regla independiente para `uploads/temp/`, ya que se encuentra incluida dentro del directorio excluido.
-
-### Verificación de archivos excluidos
-
-Para comprobar que los archivos sensibles y generados no se encuentran registrados en el índice de Git:
+### Verificar archivos registrados
 
 ```bash
-git ls-files -- uploads temp logs .env .env.test node_modules
+git ls-files -- uploads logs .env .env.test node_modules
 ```
 
 Si el comando no devuelve resultados, no existen archivos registrados en Git dentro de las rutas consultadas.
 
-Para comprobar que los archivos temporales se encuentran correctamente excluidos:
+### Verificar archivos ignorados
 
 ```bash
 git check-ignore -v uploads/temp/prueba.pdf
 ```
 
-Resultado esperado:
+También puede verificarse:
 
-```text
-.gitignore:7:/uploads/ uploads/temp/prueba.pdf
+```bash
+git check-ignore -v .env
 ```
 
-Estas verificaciones fueron realizadas durante la revisión posterior a la Pre-entrega 7.
+### .dockerignore
 
-Los archivos generados durante la ejecución permanecen almacenados localmente y no forman parte del código fuente.
+El proyecto utiliza `.dockerignore` para excluir archivos del contexto de construcción de Docker.
 
-## Scripts disponibles
+Configuración:
+
+```dockerignore
+# Dependencias locales.
+node_modules/
+
+# Variables de entorno y credenciales.
+.env
+.env.*
+
+# Control de versiones.
+.git/
+.gitignore
+
+# Archivos de logs.
+logs/
+npm-debug.log*
+
+# Archivos cargados mediante Multer.
+uploads/
+
+# Tests y cobertura.
+tests/
+coverage/
+
+# Archivos temporales.
+tmp/
+*.tmp
+
+# Archivos del sistema operativo.
+.DS_Store
+Thumbs.db
+
+# Configuracion del editor.
+.vscode/
+.idea/
+```
+
+### Diferencia entre .gitignore y .dockerignore
+
+| Archivo | Función |
+|---|---|
+| `.gitignore` | Excluir archivos del control de versiones |
+| `.dockerignore` | Excluir archivos del contexto de construcción |
+
+El `.dockerignore` permite reducir el tamaño del contexto enviado a Docker.
+
+También evita enviar credenciales, archivos cargados, logs y dependencias locales innecesarias.
+
+La configuración de Docker instala sus propias dependencias para Linux y no reutiliza los `node_modules` del sistema anfitrión.
+
+---
+
+## Scripts y comandos disponibles
+
+### npm
 
 | Comando | Descripción |
 |---|---|
-| `npm install --include=dev` | Instalar dependencias incluyendo las de desarrollo |
-| `npm ci --include=dev` | Realizar una instalación limpia y reproducible |
-| `npm ls --depth=0` | Verificar las dependencias instaladas |
-| `npm run dev` | Ejecutar en desarrollo |
+| `npm ci --include=dev` | Instalación limpia con dependencias de desarrollo |
+| `npm install --include=dev` | Instalación de dependencias |
+| `npm ls --depth=0` | Consultar dependencias instaladas |
+| `npm run dev` | Ejecutar la aplicación con Nodemon |
 | `npm start` | Ejecutar la aplicación |
-| `npm test` | Ejecutar la suite de tests con MongoDB en memoria |
+| `npm test` | Ejecutar la suite automatizada |
+| `npm audit` | Analizar vulnerabilidades de dependencias |
+| `npm audit --omit=dev` | Analizar dependencias de producción |
 
-## Mejoras posteriores a la Pre-entrega 7
+### Docker
 
-A partir de la revisión de la entrega se incorporaron mejoras orientadas a la portabilidad, la documentación y la reproducibilidad del proyecto.
+| Comando | Descripción |
+|---|---|
+| `docker --version` | Consultar versión de Docker |
+| `docker compose version` | Consultar versión de Docker Compose |
+| `docker run hello-world` | Verificar el motor de Docker |
+| `docker build --pull -t shipnow-api:1.0.0 .` | Construir la imagen |
+| `docker images shipnow-api` | Consultar la imagen |
+| `docker scout quickview shipnow-api:1.0.0` | Consultar vulnerabilidades de la imagen |
+| `docker ps` | Consultar contenedores activos |
+| `docker ps -a` | Consultar todos los contenedores |
+| `docker stop shipnow-api` | Detener el contenedor |
+| `docker start shipnow-api` | Iniciar un contenedor existente |
+| `docker rm shipnow-api` | Eliminar el contenedor detenido |
+| `docker exec shipnow-api whoami` | Consultar usuario de ejecución |
+| `docker exec shipnow-api ls -la logs` | Consultar archivos de logs |
+| `docker exec shipnow-api ls -la uploads` | Consultar directorios de archivos |
 
-### Portabilidad del almacenamiento
+### Ejecución reproducible de tests desde cero
 
-- Reemplazo de rutas absolutas por rutas relativas al directorio `uploads/` en los nuevos metadatos.
-- Normalización de separadores de rutas.
-- Centralización de funciones auxiliares para convertir y resolver rutas.
-- Adaptación de las pruebas de almacenamiento y limpieza.
+```bash
+git clone https://github.com/C-Lionel/Backend-III_ShipNow.git
+cd Backend-III_ShipNow
+npm ci --include=dev
+npm test
+```
 
-### Validación de archivos
+Resultado esperado:
 
-- Verificación de extensiones en mayúsculas y minúsculas.
-- Normalización de extensiones en los nombres generados.
-- Incorporación de pruebas específicas para extensiones en mayúsculas.
-- Verificación de la creación automática de directorios.
+```text
+206 passing
+```
 
-### Protección de metadatos
+No se requiere una conexión externa a MongoDB Atlas para ejecutar estas pruebas.
 
-- Restricción de modificaciones directas del arreglo `documents` mediante PUT.
-- Restricción de modificaciones directas del arreglo `proofs` mediante PUT.
-- Pruebas automatizadas para verificar ambas restricciones.
+### Ejecución reproducible con Docker
 
-### Documentación
+```bash
+git clone https://github.com/C-Lionel/Backend-III_ShipNow.git
+cd Backend-III_ShipNow
+```
 
-- Actualización del esquema `UploadedDocument`.
-- Actualización de los ejemplos de rutas relativas.
-- Documentación de la creación automática de carpetas.
-- Documentación de la normalización de extensiones.
-- Documentación de respuestas HTTP y errores de carga.
-- Actualización de las instrucciones de instalación y testing.
+Crear y configurar el archivo `.env` a partir de `.env.example`.
 
-### Reproducibilidad
+Construir la imagen:
 
-- Instalación explícita de dependencias de desarrollo mediante `--include=dev`.
-- Verificación de las dependencias instaladas.
-- Verificación de las reglas de `.gitignore`.
-- Comprobación de la exclusión de archivos temporales.
-- Verificación manual de cargas válidas e inválidas mediante Swagger UI.
+```bash
+docker build --pull -t shipnow-api:1.0.0 .
+```
 
-Estas mejoras mantienen la arquitectura y las funcionalidades desarrolladas en los módulos anteriores.
+Ejecutar el contenedor:
+
+```bash
+docker run -d --name shipnow-api -p 8080:8080 --env-file .env -e NODE_ENV=production -e LOG_LEVEL=info -e PORT=8080 shipnow-api:1.0.0
+```
+
+Verificar la aplicación:
+
+```bash
+curl -i http://localhost:8080/api/health
+```
+
+Acceder a Swagger:
+
+```text
+http://localhost:8080/api/docs
+```
+
+---
+
+## Consideraciones y mejoras futuras
+
+La Pre-entrega 8 incorpora las funcionalidades de performance, configuración y Docker previstas para esta etapa.
+
+La implementación actual permite ejecutar la API en un contenedor de producción y verificar su funcionamiento con MongoDB externo.
+
+Para futuras etapas se contempla:
+
+### Docker
+
+- Dockerfile multi-stage.
+- Docker Compose.
+- Orquestación de la API y MongoDB.
+- Configuración de servicios y dependencias.
+- Health checks a nivel de contenedor.
+- Volúmenes persistentes.
+- Posible imagen específica de testing.
+- Revisión adicional del tamaño de la imagen.
+
+### Persistencia y concurrencia
+
+- Evaluación de transacciones para operaciones que modifican múltiples documentos relacionados.
+- Revisión de estrategias de consistencia entre archivos físicos y metadatos.
+- Políticas de eliminación y retención de archivos.
+- Almacenamiento compartido para múltiples instancias.
+- Migración de metadatos antiguos cuando corresponda.
+
+### Seguridad
+
+- Autenticación.
+- Autorización.
+- Políticas de acceso a documentos.
+- Validación del contenido binario de archivos.
+- Análisis antimalware.
+- Protección adicional frente a manipulaciones de rutas y enlaces simbólicos.
+- Revisión del tratamiento de información sensible en logs.
+- Protección adicional para despliegues públicos.
+- Revisión periódica de dependencias e imágenes base y evaluación individual de vulnerabilidades pendientes.
+
+### Performance
+
+- Pruebas de carga.
+- Benchmarks con mayores volúmenes de datos.
+- Monitoreo de latencia.
+- Evaluación de paginación mediante cursores.
+- Revisión de índices según los patrones reales de acceso.
+- Cierre ordenado del servidor y conexiones.
+
+Estas consideraciones representan posibles mejoras o funcionalidades pendientes.
+
+No se presentan como implementaciones finalizadas de la Pre-entrega 8.
+
+---
 
 ## Información de la entrega
 
@@ -2062,38 +3960,75 @@ Estas mejoras mantienen la arquitectura y las funcionalidades desarrolladas en l
 
 **Proyecto:** ShipNow API
 
-**Entrega:** Pre-entrega Módulo 7 — Carga de archivos con Multer, incluyendo mejoras posteriores a la revisión.
+**Versión:** 1.0.0
 
-**Funcionalidades incorporadas:**
+**Entrega:** Pre-entrega Módulo 8 — Performance, escalabilidad y Docker.
 
-- Carga de documentos de usuarios.
-- Carga de licencias de conducir.
-- Carga de comprobantes de entregas.
-- Validación de formatos y tamaños.
-- Normalización de extensiones.
-- Almacenamiento local organizado.
-- Creación automática de directorios.
-- Persistencia de metadatos en MongoDB.
-- Almacenamiento de rutas relativas.
-- Protección de metadatos frente a modificaciones directas mediante PUT.
-- Limpieza de archivos ante errores.
-- Manejo centralizado de errores.
-- Integración con Winston.
-- Documentación Swagger.
-- Testing automatizado.
+### Funcionalidades principales incorporadas
 
-**Tests previstos en la suite actualizada:** 83
+- Paginación de usuarios, pedidos y entregas.
+- Filtros de búsqueda.
+- Validación centralizada de paginación.
+- Optimización de consultas a MongoDB.
+- Utilización de `lean()`.
+- Utilización de `Promise.all()`.
+- Proyecciones de campos.
+- Optimización de relaciones mediante `populate()`.
+- Incorporación y revisión de índices.
+- Reducción del tamaño de las respuestas.
+- Operaciones asincrónicas sobre archivos.
+- Límites de carga.
+- Actualizaciones atómicas de documentos y comprobantes.
+- Protección de campos internos.
+- Validación estricta de datos.
+- Manejo de claves duplicadas.
+- Configuración centralizada de entornos.
+- Restricción de endpoints internos.
+- Health Check.
+- Optimización de logging.
+- Actualización de Swagger.
+- Ampliación del testing automatizado.
+- Dockerfile.
+- `.dockerignore`.
+- Construcción y ejecución de la imagen de producción.
+- Verificación de funcionamiento dentro de Docker.
+- Actualización de dependencias y revisión de seguridad mediante npm audit y Docker Scout.
+- Migración de la imagen base a Debian 13 Trixie Slim.
 
-**Tests correspondientes a los módulos anteriores:** 61
+### Resultados
 
-**Tests correspondientes al Módulo 7:** 22
-
-**Resultado esperado:** 83 passing
+| Indicador | Resultado |
+|---|---|
+| Tests automatizados aprobados | 206 |
+| Tests fallidos | 0 |
+| Tests nuevos respecto al Módulo 7 | 123 |
+| Tests de regresión de la auditoría | 47 |
+| Operaciones Swagger en desarrollo | 24 |
+| Operaciones Swagger en producción | 18 |
+| Esquemas compartidos de Swagger | 18 |
+| Construcción de Docker | Exitosa |
+| Ejecución del contenedor | Exitosa |
+| Health Check | Verificado |
+| Consultas a MongoDB desde Docker | Verificadas |
+| Restricciones de producción | Verificadas |
+| Directorios y permisos | Verificados |
+| Vulnerabilidades altas y críticas de npm | 0 detectadas |
+| Vulnerabilidades críticas de Docker Scout | 0 detectadas |
+| Vulnerabilidades totales de Docker Scout | 56 (antes: 92) |
+| Reducción del total detectado | 39,1 % |
 
 **Base de testing:** MongoDB temporal mediante `mongodb-memory-server`.
+
+**Imagen de Docker:** `shipnow-api:1.0.0`.
+
+**Imagen base:** `node:24-trixie-slim`.
 
 **Instalación:** Dependencias administradas mediante npm y `package-lock.json`.
 
 **Documentación interactiva:** http://localhost:8080/api/docs
 
+**Health Check:** http://localhost:8080/api/health
+
 **Repositorio:** https://github.com/C-Lionel/Backend-III_ShipNow
+
+**Licencia:** MIT.

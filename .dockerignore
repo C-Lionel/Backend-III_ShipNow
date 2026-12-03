@@ -1,0 +1,33 @@
+# Dependencias locales.
+node_modules/
+
+# Variables de entorno y credenciales.
+.env
+.env.*
+
+# Control de versiones.
+.git/
+.gitignore
+
+# Archivos de logs.
+logs/
+npm-debug.log*
+
+# Archivos cargados mediante Multer.
+uploads/
+
+# Tests y cobertura.
+tests/
+coverage/
+
+# Archivos temporales.
+tmp/
+*.tmp
+
+# Archivos del sistema operativo.
+.DS_Store
+Thumbs.db
+
+# Configuración del editor.
+.vscode/
+.idea/

@@ -47,7 +47,7 @@ class DeliveriesRepository {
     });
   }
 
-  // Agregar un comprobante mediante una actualización atómica.
+  // Agregar un comprobante mediante una actualización
   async addProof(id, proof) {
     return Delivery.findByIdAndUpdate(
       id,
