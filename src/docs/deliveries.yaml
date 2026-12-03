@@ -184,6 +184,10 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+              example:
+                status: error
+                message: Los datos proporcionados no son válidos
+                code: VALIDATION_ERROR
 
         "500":
           description: Error interno del servidor
@@ -191,39 +195,87 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+              example:
+                status: error
+                message: Error interno del servidor
+                code: INTERNAL_SERVER_ERROR
 
     post:
       tags: [Deliveries]
       summary: Crear entrega
-      description: >
+      description: |
         Crea una entrega asociada a un pedido existente.
-        No permite más de una entrega por pedido.
+
+        Los únicos campos permitidos son order, driver y priority.
+
+        El campo order es obligatorio y debe contener un ObjectId
+        válido de MongoDB de 24 caracteres hexadecimales.
+
+        El pedido asociado debe existir.
+
+        No se permite más de una entrega por pedido.
+
+        Esta restricción se verifica mediante las validaciones
+        del servicio y un índice único en MongoDB.
+
+        Si se intenta crear una segunda entrega para el mismo
+        pedido, se devuelve DELIVERY_ALREADY_EXISTS con estado 409.
+
+        El campo driver es opcional y puede ser null.
+
+        Si se indica un repartidor, su identificador debe ser
+        un ObjectId válido de MongoDB de 24 caracteres hexadecimales.
+
+        El repartidor debe existir y tener el rol driver.
+
         Si se indica un repartidor válido, la entrega comienza
-        con estado assigned; de lo contrario, comienza como pending.
-        También vincula la nueva entrega con el pedido.
+        con estado assigned y se establece automáticamente
+        la fecha assignedAt.
+
+        Si no se indica un repartidor o se envía null, la entrega
+        comienza con estado pending y assignedAt se inicializa
+        como null.
+
+        La fecha deliveredAt se inicializa como null.
+
+        La prioridad predeterminada es normal.
+
+        Los campos status, assignedAt, deliveredAt y proofs
+        son administrados por el sistema y no pueden establecerse
+        directamente durante la creación.
+
+        Se rechazan campos desconocidos, propiedades internas
+        y operadores de MongoDB mediante VALIDATION_ERROR.
+
+        También se vincula la nueva entrega con el pedido asociado.
+
       requestBody:
         required: true
         content:
           application/json:
             schema:
               type: object
+              additionalProperties: false
               required:
                 - order
               properties:
                 order:
                   type: string
-                  description: ID del pedido asociado
+                  pattern: "^[a-fA-F0-9]{24}$"
+                  description: ID de un pedido existente
                   example: "671a2b3c4d5e6f7890123457"
                 driver:
                   type: string
+                  pattern: "^[a-fA-F0-9]{24}$"
                   nullable: true
-                  description: ID de un usuario con rol driver
+                  description: ID de un usuario existente con rol driver, o null
                   example: null
                 priority:
                   type: string
                   enum: [low, normal, high]
                   default: normal
                   example: normal
+
       responses:
         "201":
           description: Entrega creada correctamente
@@ -236,33 +288,90 @@ paths:
                     properties:
                       payload:
                         $ref: "#/components/schemas/Delivery"
+
         "400":
-          description: >
-            Datos inválidos, ID de pedido inválido (INVALID_ORDER_ID),
-            ID de repartidor inválido (INVALID_DRIVER_ID)
-            o repartidor no válido (INVALID_DRIVER).
+          description: |
+            Solicitud inválida.
+
+            Posibles códigos:
+
+            - VALIDATION_ERROR: datos inválidos, campos desconocidos,
+              propiedades internas, comprobantes enviados directamente
+              u operadores de MongoDB.
+            - INVALID_ORDER_ID: identificador del pedido inválido.
+            - INVALID_DRIVER_ID: identificador del repartidor inválido.
+            - INVALID_DRIVER: repartidor inexistente o usuario
+              con un rol distinto de driver.
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+              examples:
+                validationError:
+                  summary: Datos inválidos o campos no autorizados
+                  value:
+                    status: error
+                    message: Los datos proporcionados no son válidos
+                    code: VALIDATION_ERROR
+                invalidOrderId:
+                  summary: ID de pedido inválido
+                  value:
+                    status: error
+                    message: ID de pedido inválido
+                    code: INVALID_ORDER_ID
+                invalidDriverId:
+                  summary: ID de repartidor inválido
+                  value:
+                    status: error
+                    message: ID de repartidor inválido
+                    code: INVALID_DRIVER_ID
+                invalidDriver:
+                  summary: Repartidor inexistente o rol incorrecto
+                  value:
+                    status: error
+                    message: El repartidor no existe o no tiene rol driver
+                    code: INVALID_DRIVER
+
         "404":
           description: Pedido inexistente (ORDER_NOT_FOUND)
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+              example:
+                status: error
+                message: Pedido no encontrado
+                code: ORDER_NOT_FOUND
+
         "409":
-          description: Ya existe una entrega para ese pedido (DELIVERY_ALREADY_EXISTS)
+          description: |
+            Ya existe una entrega para ese pedido
+            (DELIVERY_ALREADY_EXISTS).
+
+            La restricción se aplica tanto mediante la validación
+            del servicio como mediante el índice único de MongoDB.
+
+            Los errores de clave duplicada relacionados con el
+            campo order también se transforman en esta respuesta.
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+              example:
+                status: error
+                message: Este pedido ya tiene una entrega
+                code: DELIVERY_ALREADY_EXISTS
+
         "500":
           description: Error interno del servidor
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+              example:
+                status: error
+                message: Error interno del servidor
+                code: INTERNAL_SERVER_ERROR
 
   /api/deliveries/{id}:
     parameters:
@@ -272,6 +381,7 @@ paths:
         description: Identificador MongoDB de la entrega
         schema:
           type: string
+          pattern: "^[a-fA-F0-9]{24}$"
           example: "671a2b3c4d5e6f7890123458"
 
     get:
@@ -295,6 +405,7 @@ paths:
 
         No se incluyen las contraseñas ni los documentos
         asociados al repartidor.
+
       responses:
         "200":
           description: Entrega encontrada
@@ -307,50 +418,94 @@ paths:
                     properties:
                       payload:
                         $ref: "#/components/schemas/DeliveryPopulatedDetail"
+
         "400":
           description: ID inválido (INVALID_DELIVERY_ID)
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+              example:
+                status: error
+                message: ID de entrega inválido
+                code: INVALID_DELIVERY_ID
+
         "404":
           description: Entrega inexistente (DELIVERY_NOT_FOUND)
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+              example:
+                status: error
+                message: Entrega no encontrada
+                code: DELIVERY_NOT_FOUND
+
         "500":
           description: Error interno del servidor
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+              example:
+                status: error
+                message: Error interno del servidor
+                code: INTERNAL_SERVER_ERROR
 
     put:
       tags: [Deliveries]
       summary: Actualizar entrega
       description: |
-        Permite actualizar el repartidor, estado y prioridad
-        de una entrega.
+        Permite actualizar únicamente el repartidor, estado
+        y prioridad de una entrega existente.
 
-        No permite modificar el pedido asociado ni los
-        comprobantes de entrega mediante el campo proofs.
+        Los únicos campos permitidos son driver, status y priority.
 
-        Si se indica un repartidor, debe existir y tener rol driver.
+        El identificador de la entrega debe ser un ObjectId válido
+        de MongoDB de 24 caracteres hexadecimales.
 
-        Los comprobantes deben cargarse mediante
+        Si se indica un repartidor, su identificador debe ser
+        un ObjectId válido de MongoDB de 24 caracteres hexadecimales.
+
+        El repartidor debe existir y tener el rol driver.
+
+        Se permite enviar driver como null para quitar
+        el repartidor asociado.
+
+        No se permite modificar directamente el pedido asociado.
+
+        Si se intenta modificar el campo order, se devuelve
+        DELIVERY_ORDER_CHANGE_FORBIDDEN con estado 400.
+
+        Tampoco se permite modificar directamente los campos
+        proofs, assignedAt, deliveredAt ni otras propiedades
+        internas de la entrega.
+
+        Se rechazan campos desconocidos y operadores de MongoDB
+        como $set, $push, $unset e $inc.
+
+        Estos intentos se rechazan mediante VALIDATION_ERROR
+        con estado 400.
+
+        Los comprobantes únicamente pueden cargarse mediante
         POST /api/deliveries/{id}/proof.
+
+        Las actualizaciones autorizadas conservan los campos
+        que no se modifican y la relación con el pedido asociado.
+
       requestBody:
         required: true
         content:
           application/json:
             schema:
               type: object
+              additionalProperties: false
               properties:
                 driver:
                   type: string
+                  pattern: "^[a-fA-F0-9]{24}$"
                   nullable: true
-                  description: ID de un usuario con rol driver, o null para quitarlo
+                  description: ID de un usuario existente con rol driver, o null para quitarlo
                   example: "671a2b3c4d5e6f7890123459"
                 status:
                   type: string
@@ -360,6 +515,7 @@ paths:
                   type: string
                   enum: [low, normal, high]
                   example: high
+
       responses:
         "200":
           description: Entrega actualizada correctamente
@@ -372,32 +528,79 @@ paths:
                     properties:
                       payload:
                         $ref: "#/components/schemas/Delivery"
+
         "400":
           description: |
             Solicitud inválida.
-            Posibles causas:
-            - ID de entrega inválido (INVALID_DELIVERY_ID).
-            - ID de repartidor inválido (INVALID_DRIVER_ID).
-            - Repartidor no válido (INVALID_DRIVER).
-            - Cambio de pedido prohibido (DELIVERY_ORDER_CHANGE_FORBIDDEN).
-            - Modificación directa de comprobantes (VALIDATION_ERROR).
-            - Otros datos inválidos.
+
+            Posibles códigos:
+
+            - INVALID_DELIVERY_ID: identificador de entrega inválido.
+            - INVALID_DRIVER_ID: identificador de repartidor inválido.
+            - INVALID_DRIVER: repartidor inexistente o usuario
+              con un rol distinto de driver.
+            - DELIVERY_ORDER_CHANGE_FORBIDDEN: modificación directa
+              del pedido asociado.
+            - VALIDATION_ERROR: datos inválidos, campos desconocidos,
+              modificación directa de comprobantes, fechas internas,
+              propiedades no autorizadas u operadores de MongoDB.
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+              examples:
+                invalidDeliveryId:
+                  summary: ID de entrega inválido
+                  value:
+                    status: error
+                    message: ID de entrega inválido
+                    code: INVALID_DELIVERY_ID
+                invalidDriverId:
+                  summary: ID de repartidor inválido
+                  value:
+                    status: error
+                    message: ID de repartidor inválido
+                    code: INVALID_DRIVER_ID
+                invalidDriver:
+                  summary: Repartidor inexistente o rol incorrecto
+                  value:
+                    status: error
+                    message: El repartidor no existe o no tiene rol driver
+                    code: INVALID_DRIVER
+                orderChangeForbidden:
+                  summary: Cambio de pedido prohibido
+                  value:
+                    status: error
+                    message: No es posible cambiar el pedido de una entrega
+                    code: DELIVERY_ORDER_CHANGE_FORBIDDEN
+                validationError:
+                  summary: Datos inválidos o campos no autorizados
+                  value:
+                    status: error
+                    message: Los datos proporcionados no son válidos
+                    code: VALIDATION_ERROR
+
         "404":
           description: Entrega inexistente (DELIVERY_NOT_FOUND)
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+              example:
+                status: error
+                message: Entrega no encontrada
+                code: DELIVERY_NOT_FOUND
+
         "500":
           description: Error interno del servidor
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+              example:
+                status: error
+                message: Error interno del servidor
+                code: INTERNAL_SERVER_ERROR
 
     delete:
       tags: [Deliveries]
@@ -405,6 +608,7 @@ paths:
       description: >
         Elimina una entrega y desvincula su referencia
         del pedido asociado.
+
       responses:
         "200":
           description: Entrega eliminada correctamente
@@ -417,24 +621,39 @@ paths:
                     properties:
                       payload:
                         $ref: "#/components/schemas/Delivery"
+
         "400":
           description: ID inválido (INVALID_DELIVERY_ID)
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+              example:
+                status: error
+                message: ID de entrega inválido
+                code: INVALID_DELIVERY_ID
+
         "404":
           description: Entrega inexistente (DELIVERY_NOT_FOUND)
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+              example:
+                status: error
+                message: Entrega no encontrada
+                code: DELIVERY_NOT_FOUND
+
         "500":
           description: Error interno del servidor
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+              example:
+                status: error
+                message: Error interno del servidor
+                code: INTERNAL_SERVER_ERROR
 
   /api/deliveries/{id}/proof:
     post:
@@ -443,6 +662,9 @@ paths:
       description: |
         Permite adjuntar un comprobante a una entrega existente
         mediante Multer.
+
+        El identificador de la entrega debe ser un ObjectId válido
+        de MongoDB de 24 caracteres hexadecimales.
 
         Formatos permitidos: PDF, JPG, JPEG, PNG y WebP.
         Tamaño máximo permitido: 5 MB (5.242.880 bytes).
@@ -478,6 +700,21 @@ paths:
         Se pueden asociar varios comprobantes a una misma entrega,
         realizando una solicitud por cada archivo.
 
+        Los comprobantes se agregan mediante actualizaciones
+        atómicas en MongoDB, utilizando el operador $push.
+
+        Esto evita sobrescribir comprobantes existentes cuando
+        se realizan varias cargas concurrentes.
+
+        Los comprobantes anteriores se conservan junto con
+        los nuevos comprobantes registrados correctamente.
+
+        El orden de los comprobantes cargados concurrentemente
+        puede variar según el orden de ejecución de las operaciones.
+
+        La carga de comprobantes conserva los demás campos
+        y relaciones de la entrega.
+
         Si falla la operación después de recibir el archivo,
         se intenta eliminar automáticamente el archivo físico.
 
@@ -488,6 +725,7 @@ paths:
           description: ID de la entrega en MongoDB
           schema:
             type: string
+            pattern: "^[a-fA-F0-9]{24}$"
             example: "6acd1a74bed49d6fcca074ed"
 
       requestBody:
@@ -529,6 +767,31 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+              examples:
+                fileRequired:
+                  summary: Archivo no adjuntado
+                  value:
+                    status: error
+                    message: Es obligatorio adjuntar un archivo
+                    code: FILE_REQUIRED
+                invalidFileType:
+                  summary: Formato de archivo no permitido
+                  value:
+                    status: error
+                    message: Tipo de archivo no permitido. Solo se aceptan PDF, JPG, PNG y WebP
+                    code: INVALID_FILE_TYPE
+                invalidFileField:
+                  summary: Campo de archivo incorrecto
+                  value:
+                    status: error
+                    message: El campo utilizado para enviar el archivo no es válido
+                    code: INVALID_FILE_FIELD
+                invalidDeliveryId:
+                  summary: ID de entrega inválido
+                  value:
+                    status: error
+                    message: ID de entrega inválido
+                    code: INVALID_DELIVERY_ID
 
         "404":
           description: Entrega inexistente (DELIVERY_NOT_FOUND)
@@ -536,6 +799,10 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+              example:
+                status: error
+                message: Entrega no encontrada
+                code: DELIVERY_NOT_FOUND
 
         "413":
           description: Archivo demasiado grande (FILE_TOO_LARGE)
@@ -543,6 +810,10 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+              example:
+                status: error
+                message: El archivo supera el tamaño máximo permitido de 5 MB
+                code: FILE_TOO_LARGE
 
         "500":
           description: Error interno o fallo al guardar el archivo (FILE_UPLOAD_ERROR)
@@ -550,3 +821,16 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+              examples:
+                internalServerError:
+                  summary: Error interno del servidor
+                  value:
+                    status: error
+                    message: Error interno del servidor
+                    code: INTERNAL_SERVER_ERROR
+                fileUploadError:
+                  summary: Error al guardar el archivo
+                  value:
+                    status: error
+                    message: Ocurrió un error al guardar el archivo
+                    code: FILE_UPLOAD_ERROR

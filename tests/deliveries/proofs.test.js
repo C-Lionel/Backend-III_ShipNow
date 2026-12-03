@@ -317,4 +317,222 @@ describe("Deliveries - Proof Upload API", function () {
       deliveryAfter.proofs.map((proof) => proof.fileName)
     ).to.deep.equal(originalFileNames);
   });
+
+    // Tests de regresión de concurrencia.
+
+  // TEST 11
+  it("debería conservar todos los comprobantes cargados simultáneamente", async function () {
+    const quantity = 5;
+
+    const fileNames = Array.from(
+      { length: quantity },
+      (_, index) => `concurrent-proof-${index + 1}.png`
+    );
+
+    // Ejecutamos las cargas de manera concurrente.
+    const responses = await Promise.all(
+      fileNames.map((fileName) =>
+        request(app)
+          .post(`/api/deliveries/${delivery._id}/proof`)
+          .attach("proof", validPng, fileName)
+      )
+    );
+
+    // Verificamos que todas las solicitudes sean exitosas.
+    responses.forEach((response) => {
+      expect(response.status).to.equal(200);
+      expect(response.body.status).to.equal("success");
+    });
+
+    const savedDelivery = await Delivery.findById(
+      delivery._id
+    );
+
+    expect(savedDelivery).to.not.be.null;
+
+    expect(savedDelivery.proofs).to.have.lengthOf(
+      quantity
+    );
+
+    // Verificamos que se hayan conservado todos los comprobantes.
+    expect(
+      savedDelivery.proofs.map(
+        (proof) => proof.originalName
+      )
+    ).to.have.members(fileNames);
+
+    // Verificamos que los nombres físicos sean únicos.
+    expect(
+      new Set(
+        savedDelivery.proofs.map(
+          (proof) => proof.fileName
+        )
+      ).size
+    ).to.equal(quantity);
+
+    for (const proof of savedDelivery.proofs) {
+      const absolutePath = resolveUploadPath(proof.path);
+
+      uploadedPaths.add(absolutePath);
+
+      expect(proof.documentType).to.equal(
+        DOCUMENT_TYPES.DELIVERY_PROOF
+      );
+
+      expect(proof.mimeType).to.equal("image/png");
+
+      expect(proof.path).to.equal(
+        `delivery-proofs/${proof.fileName}`
+      );
+
+      expect(path.isAbsolute(proof.path)).to.equal(false);
+      expect(proof.path).to.not.include("\\");
+
+      // Verificamos la existencia física de cada comprobante.
+      const fileStats = await fs.stat(absolutePath);
+
+      expect(fileStats.isFile()).to.equal(true);
+      expect(fileStats.size).to.equal(validPng.length);
+    }
+
+    // Verificamos que la carga no modifique la entrega.
+    expect(savedDelivery.status).to.equal(
+      DELIVERY_STATUS.PENDING
+    );
+
+    expect(savedDelivery.order.toString()).to.equal(
+      order._id.toString()
+    );
+  });
+
+  // TEST 12
+  it("debería conservar los comprobantes anteriores durante cargas concurrentes", async function () {
+    // Primero cargamos un comprobante mediante la API.
+    const initialResponse = await request(app)
+      .post(`/api/deliveries/${delivery._id}/proof`)
+      .attach("proof", validPng, "comprobante-original.png");
+
+    expect(initialResponse.status).to.equal(200);
+    expect(initialResponse.body.status).to.equal("success");
+
+    const deliveryBefore = await Delivery.findById(
+      delivery._id
+    );
+
+    expect(deliveryBefore.proofs).to.have.lengthOf(1);
+
+    const originalProof = deliveryBefore.proofs[0];
+
+    uploadedPaths.add(
+      resolveUploadPath(originalProof.path)
+    );
+
+    const fileNames = [
+      "concurrent-existing-proof-1.png",
+      "concurrent-existing-proof-2.png",
+      "concurrent-existing-proof-3.png",
+      "concurrent-existing-proof-4.png"
+    ];
+
+    // Cargamos cuatro comprobantes simultáneamente.
+    const responses = await Promise.all(
+      fileNames.map((fileName) =>
+        request(app)
+          .post(`/api/deliveries/${delivery._id}/proof`)
+          .attach("proof", validPng, fileName)
+      )
+    );
+
+    responses.forEach((response) => {
+      expect(response.status).to.equal(200);
+      expect(response.body.status).to.equal("success");
+    });
+
+    const deliveryAfter = await Delivery.findById(
+      delivery._id
+    );
+
+    expect(deliveryAfter.proofs).to.have.lengthOf(
+      fileNames.length + 1
+    );
+
+    // Verificamos que el comprobante original se conserve.
+    const preservedProof = deliveryAfter.proofs.find(
+      (proof) => proof.fileName === originalProof.fileName
+    );
+
+    expect(preservedProof).to.exist;
+
+    expect(preservedProof.originalName).to.equal(
+      originalProof.originalName
+    );
+
+    expect(preservedProof.path).to.equal(
+      originalProof.path
+    );
+
+    // Verificamos que todos los comprobantes estén registrados.
+    expect(
+      deliveryAfter.proofs.map(
+        (proof) => proof.originalName
+      )
+    ).to.have.members([
+      originalProof.originalName,
+      ...fileNames
+    ]);
+
+    const savedFileNames = deliveryAfter.proofs.map(
+      (proof) => proof.fileName
+    );
+
+    expect(new Set(savedFileNames).size).to.equal(
+      deliveryAfter.proofs.length
+    );
+
+    // Verificamos que todos los archivos existan físicamente.
+    for (const proof of deliveryAfter.proofs) {
+      const absolutePath = resolveUploadPath(proof.path);
+
+      uploadedPaths.add(absolutePath);
+
+      expect(proof.path).to.equal(
+        `delivery-proofs/${proof.fileName}`
+      );
+
+      expect(proof.documentType).to.equal(
+        DOCUMENT_TYPES.DELIVERY_PROOF
+      );
+
+      const fileStats = await fs.stat(absolutePath);
+
+      expect(fileStats.isFile()).to.equal(true);
+      expect(fileStats.size).to.equal(validPng.length);
+    }
+
+    // Verificamos que los demás campos permanezcan intactos.
+    expect(deliveryAfter.status).to.equal(
+      deliveryBefore.status
+    );
+
+    expect(deliveryAfter.priority).to.equal(
+      deliveryBefore.priority
+    );
+
+    expect(deliveryAfter.order.toString()).to.equal(
+      deliveryBefore.order.toString()
+    );
+
+    expect(deliveryAfter.driver).to.equal(
+      deliveryBefore.driver
+    );
+
+    expect(deliveryAfter.assignedAt).to.deep.equal(
+      deliveryBefore.assignedAt
+    );
+
+    expect(deliveryAfter.deliveredAt).to.deep.equal(
+      deliveryBefore.deliveredAt
+    );
+  });
+
 });

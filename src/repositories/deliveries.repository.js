@@ -47,6 +47,22 @@ class DeliveriesRepository {
     });
   }
 
+  // Agregar un comprobante mediante una actualización atómica.
+  async addProof(id, proof) {
+    return Delivery.findByIdAndUpdate(
+      id,
+      {
+        $push: {
+          proofs: proof
+        }
+      },
+      {
+        new: true,
+        runValidators: true
+      }
+    );
+  }
+
   async delete(id) {
     return Delivery.findByIdAndDelete(id);
   }

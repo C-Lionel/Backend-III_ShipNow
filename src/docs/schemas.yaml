@@ -3,16 +3,22 @@ components:
 
     ErrorResponse:
       type: object
+      description: Respuesta de error centralizada de la API.
+      required:
+        - status
+        - message
+        - code
       properties:
         status:
           type: string
+          enum: [error]
           example: error
         message:
           type: string
-          example: Recurso no encontrado
+          description: Mensaje descriptivo del error.
         code:
           type: string
-          example: ROUTE_NOT_FOUND
+          description: Código de error definido en ErrorDictionary.
 
     SuccessResponse:
       type: object
@@ -42,7 +48,8 @@ components:
           description: |
             Ruta relativa al directorio uploads/.
             No incluye el prefijo uploads/ ni rutas absolutas
-            del sistema operativo.
+            del sistema operativo en las cargas realizadas
+            con la implementación actual.
 
             Utiliza separadores de directorio "/" para mantener
             la portabilidad entre Windows y Linux.
@@ -102,6 +109,7 @@ components:
           example: customer
         documents:
           type: array
+          readOnly: true
           description: |
             Documentos asociados al usuario.
             Pueden ser documentos generales o licencias de conducir.
@@ -109,10 +117,21 @@ components:
             Los archivos físicos se almacenan en uploads/user-documents/
             o uploads/driver-licenses/.
 
-            Los metadatos contienen rutas relativas a uploads/.
+            Los metadatos de las nuevas cargas contienen rutas
+            relativas al directorio uploads/.
 
-            La modificación directa de documentos mediante PUT
-            no está permitida.
+            No se permite establecer documentos directamente
+            durante la creación de un usuario ni modificarlos
+            mediante PUT.
+
+            Los documentos se cargan exclusivamente mediante
+            POST /api/users/{id}/documents.
+
+            Las nuevas cargas se registran mediante actualizaciones
+            atómicas en MongoDB utilizando el operador $push.
+
+            Esto permite conservar los documentos existentes
+            durante cargas concurrentes.
           default: []
           items:
             $ref: "#/components/schemas/UploadedDocument"
@@ -164,6 +183,19 @@ components:
 
     UserCreate:
       type: object
+      additionalProperties: false
+      description: |
+        Datos permitidos para registrar un usuario mediante
+        POST /api/users.
+
+        Los únicos campos autorizados son firstName, lastName,
+        email, password y role.
+
+        No se permiten campos desconocidos, documentos,
+        propiedades internas ni operadores de MongoDB.
+
+        El registro público solamente permite crear usuarios
+        con rol customer.
       required:
         - firstName
         - lastName
@@ -179,17 +211,38 @@ components:
         email:
           type: string
           format: email
+          description: |
+            Email del usuario.
+
+            Se normaliza eliminando espacios al principio
+            y al final y convirtiéndolo a minúsculas.
+
+            No puede encontrarse registrado por otro usuario.
           example: juan@example.com
         password:
           type: string
           format: password
           writeOnly: true
+          minLength: 1
+          description: |
+            Contraseña del usuario.
+
+            No puede estar vacía ni contener únicamente espacios.
+
+            Se almacena hasheada mediante bcrypt y no se incluye
+            en las respuestas de la API.
           example: password123
         role:
           type: string
           enum: [customer]
           default: customer
-          description: El registro público solamente permite crear clientes.
+          description: |
+            El registro público solamente permite crear clientes.
+
+            Si no se especifica, se asigna customer por defecto.
+
+            Cualquier otro rol se rechaza mediante
+            USER_ROLE_FORBIDDEN.
           example: customer
 
     CustomerSummary:
@@ -220,6 +273,21 @@ components:
 
     OrderItem:
       type: object
+      description: |
+        Ítem asociado a un pedido.
+
+        Durante la creación de un pedido, se utilizan únicamente
+        los campos name, quantity y price de cada ítem.
+
+        Las propiedades adicionales enviadas dentro de un ítem
+        no se utilizan para construir el pedido.
+
+        La cantidad y el precio deben enviarse como valores
+        numéricos finitos, no como strings, booleanos,
+        arrays u objetos.
+
+        El importe del ítem se calcula multiplicando quantity
+        por price.
       required:
         - name
         - quantity
@@ -227,14 +295,27 @@ components:
       properties:
         name:
           type: string
+          minLength: 1
+          description: |
+            Nombre del ítem.
+
+            No puede estar vacío ni contener únicamente espacios.
           example: Paquete mediano
         quantity:
           type: number
           minimum: 1
+          description: |
+            Cantidad del ítem.
+
+            Debe ser un número finito mayor o igual a 1.
           example: 2
         price:
           type: number
           minimum: 0
+          description: |
+            Precio unitario del ítem.
+
+            Debe ser un número finito mayor o igual a 0.
           example: 1500
 
     Order:
@@ -258,12 +339,35 @@ components:
           example: Av. Siempre Viva 742
         total:
           type: number
+          readOnly: true
+          description: |
+            Importe total calculado por el servidor.
+
+            Corresponde a la suma de los importes de los ítems
+            más el costo de envío.
+
+            No puede establecerse directamente durante la
+            creación ni modificarse mediante PUT.
           example: 3010
         shippingCost:
           type: number
+          readOnly: true
+          description: |
+            Costo de envío fijo establecido por el servidor.
+
+            No puede establecerse directamente durante la
+            creación ni modificarse mediante PUT.
           example: 10
         declaredValue:
           type: number
+          description: |
+            Valor declarado del pedido.
+
+            Puede especificarse durante la creación.
+            Si se omite, se utiliza la suma de los importes
+            de los ítems.
+
+            No puede modificarse posteriormente mediante PUT.
           example: 3000
         status:
           type: string
@@ -284,7 +388,14 @@ components:
         delivery:
           type: string
           nullable: true
-          description: ID de la entrega asociada
+          readOnly: true
+          description: |
+            ID de la entrega asociada.
+
+            Se inicializa como null al crear el pedido.
+
+            La relación es administrada por el sistema y
+            no puede modificarse directamente mediante PUT.
           example: null
         createdAt:
           type: string
@@ -367,7 +478,13 @@ components:
           example: "671a2b3c4d5e6f7890123458"
         order:
           type: string
-          description: ID del pedido
+          description: |
+            ID del pedido asociado a la entrega.
+
+            Se establece durante la creación y no puede
+            modificarse posteriormente mediante PUT.
+
+            Cada pedido puede tener una única entrega asociada.
           example: "671a2b3c4d5e6f7890123457"
         driver:
           type: string
@@ -388,27 +505,64 @@ components:
           type: string
           format: date-time
           nullable: true
+          readOnly: true
+          description: |
+            Fecha de asignación registrada por el sistema.
+
+            Durante la creación, se establece cuando se indica
+            un repartidor válido.
+
+            Si no se indica un repartidor, se inicializa como null.
+
+            No puede establecerse ni modificarse directamente
+            mediante POST o PUT.
           example: null
         deliveredAt:
           type: string
           format: date-time
           nullable: true
+          readOnly: true
+          description: |
+            Fecha de entrega registrada por el sistema.
+
+            Se inicializa como null durante la creación.
+
+            No puede establecerse ni modificarse directamente
+            mediante POST o PUT.
           example: null
         proofs:
           type: array
+          readOnly: true
           description: |
             Comprobantes asociados a la entrega.
 
             Los archivos físicos se almacenan en uploads/delivery-proofs/.
-            Los metadatos contienen rutas relativas a uploads/.
+
+            Los metadatos de las nuevas cargas contienen rutas
+            relativas al directorio uploads/.
 
             Cada comprobante tiene documentType igual a delivery_proof.
 
             Se pueden asociar varios comprobantes a una misma entrega,
             realizando una solicitud por cada archivo.
 
-            La modificación directa de comprobantes mediante PUT
-            no está permitida.
+            No se permite establecer comprobantes directamente
+            durante la creación ni modificarlos mediante PUT.
+
+            Los comprobantes se cargan exclusivamente mediante
+            POST /api/deliveries/{id}/proof.
+
+            Las nuevas cargas se registran mediante actualizaciones
+            atómicas en MongoDB utilizando el operador $push.
+
+            Esto permite conservar los comprobantes existentes
+            durante cargas concurrentes.
+
+            El orden de los comprobantes cargados simultáneamente
+            puede variar según el orden de ejecución.
+
+            La carga de comprobantes no modifica automáticamente
+            el estado de la entrega.
           default: []
           items:
             $ref: "#/components/schemas/UploadedDocument"
@@ -457,11 +611,13 @@ components:
           type: string
           format: date-time
           nullable: true
+          readOnly: true
           example: "2026-11-22T18:00:00.000Z"
         deliveredAt:
           type: string
           format: date-time
           nullable: true
+          readOnly: true
           example: null
         createdAt:
           type: string
@@ -641,11 +797,13 @@ components:
           type: string
           format: date-time
           nullable: true
+          readOnly: true
           example: "2026-11-22T18:00:00.000Z"
         deliveredAt:
           type: string
           format: date-time
           nullable: true
+          readOnly: true
           example: null
         createdAt:
           type: string
@@ -712,14 +870,17 @@ components:
           type: string
           format: date-time
           nullable: true
+          readOnly: true
           example: "2026-11-22T18:00:00.000Z"
         deliveredAt:
           type: string
           format: date-time
           nullable: true
+          readOnly: true
           example: null
         proofs:
           type: array
+          readOnly: true
           description: |
             Comprobantes asociados a la entrega.
 
@@ -728,6 +889,11 @@ components:
             actual.
 
             Cada comprobante tiene documentType igual a delivery_proof.
+
+            Los comprobantes se agregan mediante actualizaciones
+            atómicas en MongoDB.
+
+            No se permite su modificación directa mediante PUT.
           default: []
           items:
             $ref: "#/components/schemas/UploadedDocument"

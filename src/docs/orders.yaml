@@ -183,6 +183,10 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+              example:
+                status: error
+                message: Los datos proporcionados no son válidos
+                code: VALIDATION_ERROR
 
         "500":
           description: Error interno del servidor
@@ -190,20 +194,63 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+              example:
+                status: error
+                message: Error interno del servidor
+                code: INTERNAL_SERVER_ERROR
 
     post:
       tags: [Orders]
       summary: Crear pedido
-      description: >
+      description: |
         Crea un pedido para un usuario con rol customer.
-        Calcula el total de los ítems y agrega un costo de envío fijo de 10.
-        El estado inicial es created y la prioridad predeterminada es normal.
+
+        Los únicos campos permitidos son customer, items,
+        deliveryAddress, declaredValue y priority.
+
+        Los campos customer, items y deliveryAddress son obligatorios.
+
+        El identificador del cliente debe ser un ObjectId válido
+        de MongoDB de 24 caracteres hexadecimales.
+
+        El cliente debe existir y tener el rol customer.
+
+        El pedido debe contener al menos un ítem.
+
+        Cada ítem debe incluir name, quantity y price.
+
+        El nombre del ítem debe ser un string no vacío.
+        La cantidad debe ser un número finito mayor o igual a 1.
+        El precio debe ser un número finito mayor o igual a 0.
+
+        No se aceptan cantidades ni precios enviados como strings,
+        booleanos, arrays u objetos.
+
+        Se utilizan únicamente los campos name, quantity y price
+        de cada ítem para construir el pedido.
+
+        El servidor calcula el importe de los ítems y agrega
+        un costo de envío fijo de 10.
+
+        Si no se especifica declaredValue, se utiliza la suma
+        de los importes de los ítems.
+
+        El estado inicial es created, la prioridad predeterminada
+        es normal y la entrega asociada se inicializa como null.
+
+        No se permite establecer directamente los campos total,
+        shippingCost, status ni delivery.
+
+        Se rechazan campos desconocidos, propiedades internas
+        y operadores de MongoDB mediante VALIDATION_ERROR.
+
       requestBody:
         required: true
         content:
           application/json:
             schema:
               type: object
+              additionalProperties: false
               required:
                 - customer
                 - items
@@ -211,11 +258,17 @@ paths:
               properties:
                 customer:
                   type: string
-                  description: ID de un usuario con rol customer
+                  pattern: "^[a-fA-F0-9]{24}$"
+                  description: ID de un usuario existente con rol customer
                   example: "671a2b3c4d5e6f7890123456"
                 items:
                   type: array
                   minItems: 1
+                  description: |
+                    Lista de ítems del pedido.
+
+                    Las cantidades y precios deben enviarse
+                    como valores numéricos.
                   items:
                     $ref: "#/components/schemas/OrderItem"
                 deliveryAddress:
@@ -230,6 +283,7 @@ paths:
                   enum: [low, normal, high]
                   default: normal
                   example: normal
+
       responses:
         "201":
           description: Pedido creado correctamente
@@ -242,21 +296,67 @@ paths:
                     properties:
                       payload:
                         $ref: "#/components/schemas/Order"
+
         "400":
-          description: >
-            Datos inválidos, cliente inexistente (ORDER_CUSTOMER_NOT_FOUND),
-            rol de cliente inválido (INVALID_CUSTOMER_ROLE)
-            o lista de ítems vacía (ORDER_ITEMS_REQUIRED).
+          description: |
+            Solicitud inválida.
+
+            Posibles códigos:
+
+            - VALIDATION_ERROR: datos inválidos, campos desconocidos,
+              propiedades internas, operadores de MongoDB o ítems
+              con valores incorrectos.
+            - INVALID_ID: identificador del cliente inválido.
+            - ORDER_CUSTOMER_NOT_FOUND: cliente inexistente.
+            - INVALID_CUSTOMER_ROLE: el usuario no tiene rol customer.
+            - ORDER_ITEMS_REQUIRED: el pedido no contiene ítems válidos
+              como lista no vacía.
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+              examples:
+                validationError:
+                  summary: Datos inválidos o campos no autorizados
+                  value:
+                    status: error
+                    message: Los datos proporcionados no son válidos
+                    code: VALIDATION_ERROR
+                invalidId:
+                  summary: Identificador del cliente inválido
+                  value:
+                    status: error
+                    message: El ID proporcionado no es válido
+                    code: INVALID_ID
+                customerNotFound:
+                  summary: Cliente inexistente
+                  value:
+                    status: error
+                    message: El cliente especificado no existe
+                    code: ORDER_CUSTOMER_NOT_FOUND
+                invalidCustomerRole:
+                  summary: Rol de cliente inválido
+                  value:
+                    status: error
+                    message: El usuario no tiene rol de customer
+                    code: INVALID_CUSTOMER_ROLE
+                itemsRequired:
+                  summary: Pedido sin ítems
+                  value:
+                    status: error
+                    message: El pedido debe tener al menos un item
+                    code: ORDER_ITEMS_REQUIRED
+
         "500":
           description: Error interno del servidor
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+              example:
+                status: error
+                message: Error interno del servidor
+                code: INTERNAL_SERVER_ERROR
 
   /api/orders/{id}:
     parameters:
@@ -266,6 +366,7 @@ paths:
         description: Identificador MongoDB del pedido
         schema:
           type: string
+          pattern: "^[a-fA-F0-9]{24}$"
           example: "671a2b3c4d5e6f7890123457"
 
     get:
@@ -285,6 +386,7 @@ paths:
         delivery se devuelve como null.
 
         No se incluyen las contraseñas de los clientes.
+
       responses:
         "200":
           description: Pedido encontrado
@@ -297,38 +399,75 @@ paths:
                     properties:
                       payload:
                         $ref: "#/components/schemas/OrderDetail"
+
         "400":
           description: Identificador inválido (INVALID_ID)
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+              example:
+                status: error
+                message: El ID proporcionado no es válido
+                code: INVALID_ID
+
         "404":
           description: Pedido inexistente (ORDER_NOT_FOUND)
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+              example:
+                status: error
+                message: Pedido no encontrado
+                code: ORDER_NOT_FOUND
+
         "500":
           description: Error interno del servidor
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+              example:
+                status: error
+                message: Error interno del servidor
+                code: INTERNAL_SERVER_ERROR
 
     put:
       tags: [Orders]
       summary: Actualizar pedido
-      description: >
-        Permite actualizar el estado y la prioridad de un pedido.
-        No permite modificar customer, items, total, shippingCost,
-        declaredValue ni delivery.
+      description: |
+        Permite actualizar únicamente el estado y la prioridad
+        de un pedido existente.
+
+        Los únicos campos permitidos son status y priority.
+
+        No se permite modificar directamente customer, items,
+        total, shippingCost, declaredValue ni delivery.
+
+        Si se intenta modificar alguno de estos campos protegidos,
+        se devuelve el error ORDER_PROTECTED_FIELDS con estado 403.
+
+        Tampoco se permite modificar deliveryAddress ni otros
+        campos que no estén expresamente autorizados.
+
+        Se rechazan campos desconocidos, propiedades internas
+        y operadores de MongoDB como $set, $push, $unset e $inc.
+
+        Estos intentos se rechazan mediante VALIDATION_ERROR
+        con estado 400, salvo cuando se incluyen directamente
+        campos protegidos que generan ORDER_PROTECTED_FIELDS.
+
+        Las actualizaciones permitidas conservan los demás
+        datos y relaciones del pedido.
+
       requestBody:
         required: true
         content:
           application/json:
             schema:
               type: object
+              additionalProperties: false
               properties:
                 status:
                   type: string
@@ -344,6 +483,7 @@ paths:
                   type: string
                   enum: [low, normal, high]
                   example: high
+
       responses:
         "200":
           description: Pedido actualizado correctamente
@@ -356,36 +496,74 @@ paths:
                     properties:
                       payload:
                         $ref: "#/components/schemas/Order"
+
         "400":
-          description: Identificador o datos inválidos
+          description: |
+            Identificador o datos inválidos.
+
+            Se rechazan campos desconocidos, propiedades internas,
+            operadores de MongoDB y campos no autorizados mediante
+            el código VALIDATION_ERROR.
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+              examples:
+                invalidId:
+                  summary: Identificador inválido
+                  value:
+                    status: error
+                    message: El ID proporcionado no es válido
+                    code: INVALID_ID
+                validationError:
+                  summary: Datos inválidos o campos no autorizados
+                  value:
+                    status: error
+                    message: Los datos proporcionados no son válidos
+                    code: VALIDATION_ERROR
+
         "403":
-          description: No se permite modificar campos protegidos (ORDER_PROTECTED_FIELDS)
+          description: |
+            No se permite modificar directamente los campos
+            protegidos customer, items, total, shippingCost,
+            declaredValue ni delivery (ORDER_PROTECTED_FIELDS).
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+              example:
+                status: error
+                message: No está permitido modificar campos protegidos del pedido
+                code: ORDER_PROTECTED_FIELDS
+
         "404":
           description: Pedido inexistente (ORDER_NOT_FOUND)
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+              example:
+                status: error
+                message: Pedido no encontrado
+                code: ORDER_NOT_FOUND
+
         "500":
           description: Error interno del servidor
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+              example:
+                status: error
+                message: Error interno del servidor
+                code: INTERNAL_SERVER_ERROR
 
     delete:
       tags: [Orders]
       summary: Eliminar pedido
       description: >
         Elimina un pedido solamente si no tiene una entrega asociada.
+
       responses:
         "200":
           description: Pedido eliminado correctamente
@@ -398,27 +576,47 @@ paths:
                     properties:
                       payload:
                         $ref: "#/components/schemas/Order"
+
         "400":
           description: Identificador inválido (INVALID_ID)
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+              example:
+                status: error
+                message: El ID proporcionado no es válido
+                code: INVALID_ID
+
         "404":
           description: Pedido inexistente (ORDER_NOT_FOUND)
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+              example:
+                status: error
+                message: Pedido no encontrado
+                code: ORDER_NOT_FOUND
+
         "409":
           description: El pedido tiene una entrega asociada (ORDER_HAS_DELIVERY)
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+              example:
+                status: error
+                message: No se puede eliminar un pedido que tiene una entrega asociada
+                code: ORDER_HAS_DELIVERY
+
         "500":
           description: Error interno del servidor
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+              example:
+                status: error
+                message: Error interno del servidor
+                code: INTERNAL_SERVER_ERROR

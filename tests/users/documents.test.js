@@ -298,4 +298,186 @@ describe("Users - Document Upload API", function () {
     expect(fileStats.isFile()).to.equal(true);
   });
 
+    // Tests de regresión de concurrencia.
+
+  // TEST 12
+  it("debería conservar todos los documentos cargados simultáneamente", async function () {
+    const userBefore = await User.findById(userId);
+
+    const originalDocuments = userBefore.documents.map(
+      (document) => document.fileName
+    );
+
+    const quantity = 5;
+
+    const fileNames = Array.from(
+      { length: quantity },
+      (_, index) => `concurrent-document-${index + 1}.png`
+    );
+
+    // Ejecutamos las cargas de manera concurrente.
+    const responses = await Promise.all(
+      fileNames.map((fileName) =>
+        request(app)
+          .post(`/api/users/${userId}/documents`)
+          .field("documentType", "user_document")
+          .attach("document", validPng, fileName)
+      )
+    );
+
+    // Verificamos que todas las solicitudes sean exitosas.
+    responses.forEach((response) => {
+      expect(response.status).to.equal(200);
+      expect(response.body.status).to.equal("success");
+    });
+
+    const userAfter = await User.findById(userId);
+
+    expect(userAfter.documents).to.have.lengthOf(
+      originalDocuments.length + quantity
+    );
+
+    // Verificamos que los documentos anteriores se conserven.
+    const savedFileNames = userAfter.documents.map(
+      (document) => document.fileName
+    );
+
+    originalDocuments.forEach((fileName) => {
+      expect(savedFileNames).to.include(fileName);
+    });
+
+    // Recuperamos los documentos cargados simultáneamente.
+    const newDocuments = userAfter.documents.filter(
+      (document) => fileNames.includes(document.originalName)
+    );
+
+    expect(newDocuments).to.have.lengthOf(quantity);
+
+    expect(
+      newDocuments.map((document) => document.originalName)
+    ).to.have.members(fileNames);
+
+    // Verificamos que no existan nombres físicos duplicados.
+    expect(
+      new Set(
+        newDocuments.map((document) => document.fileName)
+      ).size
+    ).to.equal(quantity);
+
+    for (const document of newDocuments) {
+      const absolutePath = resolveUploadPath(document.path);
+
+      uploadedPaths.add(absolutePath);
+
+      expect(document.documentType).to.equal("user_document");
+
+      expect(document.path).to.equal(
+        `user-documents/${document.fileName}`
+      );
+
+      const fileStats = await fs.stat(absolutePath);
+
+      expect(fileStats.isFile()).to.equal(true);
+      expect(fileStats.size).to.equal(validPng.length);
+    }
+  });
+
+  // TEST 13
+  it("debería conservar documentos y licencias cargados simultáneamente", async function () {
+    const userBefore = await User.findById(userId);
+
+    const originalDocuments = userBefore.documents.map(
+      (document) => document.fileName
+    );
+
+    const fixtures = [
+      {
+        fileName: "concurrent-mixed-document-1.png",
+        documentType: "user_document",
+        folder: "user-documents"
+      },
+      {
+        fileName: "concurrent-mixed-license-1.png",
+        documentType: "driver_license",
+        folder: "driver-licenses"
+      },
+      {
+        fileName: "concurrent-mixed-document-2.png",
+        documentType: "user_document",
+        folder: "user-documents"
+      },
+      {
+        fileName: "concurrent-mixed-license-2.png",
+        documentType: "driver_license",
+        folder: "driver-licenses"
+      }
+    ];
+
+    const responses = await Promise.all(
+      fixtures.map((fixture) =>
+        request(app)
+          .post(`/api/users/${userId}/documents`)
+          .field("documentType", fixture.documentType)
+          .attach("document", validPng, fixture.fileName)
+      )
+    );
+
+    responses.forEach((response) => {
+      expect(response.status).to.equal(200);
+      expect(response.body.status).to.equal("success");
+    });
+
+    const userAfter = await User.findById(userId);
+
+    expect(userAfter.documents).to.have.lengthOf(
+      originalDocuments.length + fixtures.length
+    );
+
+    const savedFileNames = userAfter.documents.map(
+      (document) => document.fileName
+    );
+
+    // Verificamos que los documentos anteriores se conserven.
+    originalDocuments.forEach((fileName) => {
+      expect(savedFileNames).to.include(fileName);
+    });
+
+    // Verificamos cada documento y su ubicación física.
+    for (const fixture of fixtures) {
+      const matchingDocuments = userAfter.documents.filter(
+        (document) =>
+          document.originalName === fixture.fileName
+      );
+
+      expect(matchingDocuments).to.have.lengthOf(1);
+
+      const document = matchingDocuments[0];
+
+      const absolutePath = resolveUploadPath(document.path);
+
+      uploadedPaths.add(absolutePath);
+
+      expect(document.documentType).to.equal(
+        fixture.documentType
+      );
+
+      expect(document.path).to.equal(
+        `${fixture.folder}/${document.fileName}`
+      );
+
+      expect(document.mimeType).to.equal("image/png");
+      expect(path.isAbsolute(document.path)).to.equal(false);
+
+      const fileStats = await fs.stat(absolutePath);
+
+      expect(fileStats.isFile()).to.equal(true);
+      expect(fileStats.size).to.equal(validPng.length);
+    }
+
+    // Verificamos que todos los nombres físicos sean únicos.
+    expect(new Set(savedFileNames).size).to.equal(
+      savedFileNames.length
+    );
+  });
+
 });

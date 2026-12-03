@@ -21,6 +21,18 @@ import {
   DOCUMENT_TYPES
 } from "../constants/index.js";
 
+const ALLOWED_CREATE_FIELDS = Object.freeze([
+  "order",
+  "driver",
+  "priority"
+]);
+
+const ALLOWED_UPDATE_FIELDS = Object.freeze([
+  "driver",
+  "status",
+  "priority"
+]);
+
 class DeliveriesService {
   async findAll(query = {}) {
     const { page, limit } = validatePagination(query);
@@ -71,7 +83,7 @@ class DeliveriesService {
   }
 
   async findById(id) {
-    if (!mongoose.isValidObjectId(id)) {
+    if (!mongoose.isObjectIdOrHexString(id)) {
       throw new AppError(ErrorDictionary.INVALID_DELIVERY_ID);
     }
 
@@ -85,16 +97,33 @@ class DeliveriesService {
   }
 
   async create(deliveryData) {
+    if (
+      !deliveryData ||
+      typeof deliveryData !== "object" ||
+      Array.isArray(deliveryData)
+    ) {
+      throw new AppError(ErrorDictionary.VALIDATION_ERROR);
+    }
+
+    // Rechazar campos no permitidos durante la creación.
+    if (
+      Object.keys(deliveryData).some(
+        (field) => !ALLOWED_CREATE_FIELDS.includes(field)
+      )
+    ) {
+      throw new AppError(ErrorDictionary.VALIDATION_ERROR);
+    }
+
     const { order: orderId, driver: driverId } = deliveryData;
 
     // Validar los identificadores antes de consultar MongoDB.
-    if (!mongoose.isValidObjectId(orderId)) {
+    if (!mongoose.isObjectIdOrHexString(orderId)) {
       throw new AppError(ErrorDictionary.INVALID_ORDER_ID);
     }
 
     if (
       driverId != null &&
-      !mongoose.isValidObjectId(driverId)
+      !mongoose.isObjectIdOrHexString(driverId)
     ) {
       throw new AppError(ErrorDictionary.INVALID_DRIVER_ID);
     }
@@ -105,7 +134,9 @@ class DeliveriesService {
       throw new AppError(ErrorDictionary.ORDER_NOT_FOUND);
     }
 
-    const existingDelivery = await deliveriesRepository.findByOrder(orderId);
+    const existingDelivery = await deliveriesRepository.findByOrder(
+      orderId
+    );
 
     if (existingDelivery) {
       throw new AppError(ErrorDictionary.DELIVERY_ALREADY_EXISTS);
@@ -138,27 +169,49 @@ class DeliveriesService {
   }
 
   async update(id, deliveryData) {
-    if (!mongoose.isValidObjectId(id)) {
+    if (!mongoose.isObjectIdOrHexString(id)) {
       throw new AppError(ErrorDictionary.INVALID_DELIVERY_ID);
     }
 
-    // Validar los campos protegidos antes de consultar MongoDB.
-    if (deliveryData.order !== undefined) {
+    if (
+      !deliveryData ||
+      typeof deliveryData !== "object" ||
+      Array.isArray(deliveryData)
+    ) {
+      throw new AppError(ErrorDictionary.VALIDATION_ERROR);
+    }
+
+    // Impedir la modificación del pedido asociado.
+    if (Object.hasOwn(deliveryData, "order")) {
       throw new AppError(
         ErrorDictionary.DELIVERY_ORDER_CHANGE_FORBIDDEN
       );
     }
 
+    // Rechazar campos protegidos y operadores de MongoDB.
     // Los comprobantes solo pueden agregarse mediante Multer.
-    if (deliveryData.proofs !== undefined) {
+    if (
+      Object.keys(deliveryData).some(
+        (field) => !ALLOWED_UPDATE_FIELDS.includes(field)
+      )
+    ) {
       throw new AppError(ErrorDictionary.VALIDATION_ERROR);
+    }
+
+    const dataToUpdate = {};
+
+    // Incorporar únicamente los campos autorizados.
+    for (const field of ALLOWED_UPDATE_FIELDS) {
+      if (Object.hasOwn(deliveryData, field)) {
+        dataToUpdate[field] = deliveryData[field];
+      }
     }
 
     // Validar el identificador del repartidor.
     if (
-      deliveryData.driver !== undefined &&
-      deliveryData.driver !== null &&
-      !mongoose.isValidObjectId(deliveryData.driver)
+      dataToUpdate.driver !== undefined &&
+      dataToUpdate.driver !== null &&
+      !mongoose.isObjectIdOrHexString(dataToUpdate.driver)
     ) {
       throw new AppError(ErrorDictionary.INVALID_DRIVER_ID);
     }
@@ -171,11 +224,11 @@ class DeliveriesService {
 
     // Validar el repartidor si se intenta modificar.
     if (
-      deliveryData.driver !== undefined &&
-      deliveryData.driver !== null
+      dataToUpdate.driver !== undefined &&
+      dataToUpdate.driver !== null
     ) {
       const driver = await usersRepository.findById(
-        deliveryData.driver
+        dataToUpdate.driver
       );
 
       if (!driver || driver.role !== USER_ROLES.DRIVER) {
@@ -185,7 +238,7 @@ class DeliveriesService {
 
     const updatedDelivery = await deliveriesRepository.update(
       id,
-      deliveryData
+      dataToUpdate
     );
 
     if (!updatedDelivery) {
@@ -196,7 +249,7 @@ class DeliveriesService {
   }
 
   async delete(id) {
-    if (!mongoose.isValidObjectId(id)) {
+    if (!mongoose.isObjectIdOrHexString(id)) {
       throw new AppError(ErrorDictionary.INVALID_DELIVERY_ID);
     }
 
@@ -213,21 +266,15 @@ class DeliveriesService {
     return deliveriesRepository.delete(id);
   }
 
-  // Asociar un comprobante a una entrega
+  // Asociar un comprobante a una entrega.
   async addProof(id, file) {
     try {
       if (!file) {
         throw new AppError(ErrorDictionary.FILE_REQUIRED);
       }
 
-      if (!mongoose.isValidObjectId(id)) {
+      if (!mongoose.isObjectIdOrHexString(id)) {
         throw new AppError(ErrorDictionary.INVALID_DELIVERY_ID);
-      }
-
-      const delivery = await deliveriesRepository.findById(id);
-
-      if (!delivery) {
-        throw new AppError(ErrorDictionary.DELIVERY_NOT_FOUND);
       }
 
       // Guardar la ruta relativa a uploads para garantizar portabilidad.
@@ -241,11 +288,10 @@ class DeliveriesService {
         uploadedAt: new Date()
       };
 
-      const updatedDelivery = await deliveriesRepository.update(
+      // Agregar el comprobante mediante una actualización atómica.
+      const updatedDelivery = await deliveriesRepository.addProof(
         id,
-        {
-          proofs: [...(delivery.proofs ?? []), proof]
-        }
+        proof
       );
 
       if (!updatedDelivery) {
@@ -257,15 +303,18 @@ class DeliveriesService {
       );
 
       return updatedDelivery;
+
     } catch (error) {
       // Eliminar el archivo físico si falla la operación.
       if (file?.path) {
         try {
           await fs.unlink(file.path);
         } catch (cleanupError) {
-          logger.error(
-            `No se pudo eliminar el archivo ${file.path}: ${cleanupError.message}`
-          );
+          if (cleanupError.code !== "ENOENT") {
+            logger.error(
+              `No se pudo eliminar el archivo ${file.path}: ${cleanupError.message}`
+            );
+          }
         }
       }
 

@@ -1285,4 +1285,321 @@ describe("Deliveries API", () => {
     }
   });
 
+    // Tests de regresión de seguridad.
+
+  // TEST 39
+  it("debería rechazar campos desconocidos al crear una entrega", async () => {
+    const response = await createDelivery({
+      order: order._id,
+      unexpectedField: "valor no permitido"
+    });
+
+    expect(response.status).to.equal(400);
+    expect(response.body.status).to.equal("error");
+    expect(response.body.code).to.equal("VALIDATION_ERROR");
+
+    const total = await Delivery.countDocuments({
+      order: order._id
+    });
+
+    expect(total).to.equal(0);
+
+    const savedOrder = await Order.findById(order._id);
+
+    expect(savedOrder.delivery).to.be.null;
+  });
+
+  // TEST 40
+  it("debería impedir establecer campos internos al crear una entrega", async () => {
+    const invalidFields = [
+      { status: DELIVERY_STATUS.ASSIGNED },
+      { assignedAt: new Date().toISOString() },
+      { deliveredAt: new Date().toISOString() }
+    ];
+
+    for (const fields of invalidFields) {
+      const response = await createDelivery({
+        order: order._id,
+        ...fields
+      });
+
+      expect(response.status).to.equal(400);
+      expect(response.body.status).to.equal("error");
+      expect(response.body.code).to.equal("VALIDATION_ERROR");
+    }
+
+    const total = await Delivery.countDocuments({
+      order: order._id
+    });
+
+    expect(total).to.equal(0);
+
+    const savedOrder = await Order.findById(order._id);
+
+    expect(savedOrder.delivery).to.be.null;
+  });
+
+  // TEST 41
+  it("debería impedir crear entregas con comprobantes enviados directamente", async () => {
+    const response = await createDelivery({
+      order: order._id,
+      proofs: [
+        {
+          originalName: "comprobante.png",
+          fileName: "comprobante-prueba.png",
+          mimeType: "image/png",
+          documentType: DOCUMENT_TYPES.DELIVERY_PROOF,
+          size: 100,
+          path: "delivery-proofs/comprobante-prueba.png"
+        }
+      ]
+    });
+
+    expect(response.status).to.equal(400);
+    expect(response.body.status).to.equal("error");
+    expect(response.body.code).to.equal("VALIDATION_ERROR");
+
+    const total = await Delivery.countDocuments({
+      order: order._id
+    });
+
+    expect(total).to.equal(0);
+
+    const savedOrder = await Order.findById(order._id);
+
+    expect(savedOrder.delivery).to.be.null;
+  });
+
+  // TEST 42
+  it("debería rechazar identificadores de repartidores inválidos al crear una entrega", async () => {
+    const invalidDrivers = [
+      "123",
+      "hola",
+      "abcdefghijkl",
+      123,
+      true,
+      { $ne: null },
+      [driver._id.toString()]
+    ];
+
+    for (const driverId of invalidDrivers) {
+      const response = await createDelivery({
+        order: order._id,
+        driver: driverId
+      });
+
+      expect(response.status).to.equal(400);
+      expect(response.body.status).to.equal("error");
+      expect(response.body.code).to.equal("INVALID_DRIVER_ID");
+    }
+
+    const total = await Delivery.countDocuments({
+      order: order._id
+    });
+
+    expect(total).to.equal(0);
+  });
+
+  // TEST 43
+  it("debería impedir modificar el pedido asociado mediante el operador $set", async () => {
+    const created = await createDelivery();
+
+    expect(created.status).to.equal(201);
+
+    const deliveryId = created.body.payload._id;
+
+    const response = await request(app)
+      .put(`/api/deliveries/${deliveryId}`)
+      .send({
+        $set: {
+          order: new mongoose.Types.ObjectId().toString()
+        }
+      });
+
+    expect(response.status).to.equal(400);
+    expect(response.body.status).to.equal("error");
+    expect(response.body.code).to.equal("VALIDATION_ERROR");
+
+    const savedDelivery = await Delivery.findById(deliveryId);
+
+    expect(savedDelivery.order.toString()).to.equal(
+      order._id.toString()
+    );
+
+    const savedOrder = await Order.findById(order._id);
+
+    expect(savedOrder.delivery.toString()).to.equal(deliveryId);
+  });
+
+  // TEST 44
+  it("debería impedir agregar comprobantes mediante el operador $push", async () => {
+    const created = await createDelivery();
+
+    expect(created.status).to.equal(201);
+
+    const deliveryId = created.body.payload._id;
+
+    const response = await request(app)
+      .put(`/api/deliveries/${deliveryId}`)
+      .send({
+        $push: {
+          proofs: {
+            originalName: "comprobante.png",
+            fileName: "comprobante-prueba.png",
+            mimeType: "image/png",
+            documentType: DOCUMENT_TYPES.DELIVERY_PROOF,
+            size: 100,
+            path: "delivery-proofs/comprobante-prueba.png"
+          }
+        }
+      });
+
+    expect(response.status).to.equal(400);
+    expect(response.body.status).to.equal("error");
+    expect(response.body.code).to.equal("VALIDATION_ERROR");
+
+    const savedDelivery = await Delivery.findById(deliveryId);
+
+    expect(savedDelivery.proofs).to.be.an("array").that.is.empty;
+  });
+
+  // TEST 45
+  it("debería impedir modificar comprobantes directamente mediante PUT", async () => {
+    const created = await createDelivery();
+
+    expect(created.status).to.equal(201);
+
+    const deliveryId = created.body.payload._id;
+
+    // Agregamos un comprobante de prueba directamente en MongoDB.
+    const delivery = await Delivery.findById(deliveryId);
+
+    delivery.proofs.push({
+      originalName: "comprobante.png",
+      fileName: "comprobante-original.png",
+      mimeType: "image/png",
+      documentType: DOCUMENT_TYPES.DELIVERY_PROOF,
+      size: 100,
+      path: "delivery-proofs/comprobante-original.png"
+    });
+
+    await delivery.save();
+
+    // Intentamos eliminar los comprobantes mediante PUT.
+    const response = await request(app)
+      .put(`/api/deliveries/${deliveryId}`)
+      .send({
+        proofs: []
+      });
+
+    expect(response.status).to.equal(400);
+    expect(response.body.status).to.equal("error");
+    expect(response.body.code).to.equal("VALIDATION_ERROR");
+
+    const savedDelivery = await Delivery.findById(deliveryId);
+
+    expect(savedDelivery.proofs).to.have.lengthOf(1);
+
+    expect(savedDelivery.proofs[0].fileName).to.equal(
+      "comprobante-original.png"
+    );
+  });
+
+  // TEST 46
+  it("debería impedir modificar las fechas internas de una entrega", async () => {
+    const created = await createDelivery();
+
+    expect(created.status).to.equal(201);
+
+    const deliveryId = created.body.payload._id;
+
+    const invalidFields = [
+      { assignedAt: new Date().toISOString() },
+      { deliveredAt: new Date().toISOString() }
+    ];
+
+    for (const fields of invalidFields) {
+      const response = await request(app)
+        .put(`/api/deliveries/${deliveryId}`)
+        .send(fields);
+
+      expect(response.status).to.equal(400);
+      expect(response.body.status).to.equal("error");
+      expect(response.body.code).to.equal("VALIDATION_ERROR");
+    }
+
+    const savedDelivery = await Delivery.findById(deliveryId);
+
+    expect(savedDelivery.assignedAt).to.be.null;
+    expect(savedDelivery.deliveredAt).to.be.null;
+  });
+
+  // TEST 47
+  it("debería rechazar campos desconocidos al actualizar una entrega", async () => {
+    const created = await createDelivery();
+
+    expect(created.status).to.equal(201);
+
+    const deliveryId = created.body.payload._id;
+
+    const response = await request(app)
+      .put(`/api/deliveries/${deliveryId}`)
+      .send({
+        priority: DELIVERY_PRIORITY.HIGH,
+        unexpectedField: "valor no permitido"
+      });
+
+    expect(response.status).to.equal(400);
+    expect(response.body.status).to.equal("error");
+    expect(response.body.code).to.equal("VALIDATION_ERROR");
+
+    const savedDelivery = await Delivery.findById(deliveryId);
+
+    expect(savedDelivery.priority).to.equal(
+      DELIVERY_PRIORITY.NORMAL
+    );
+  });
+
+  // TEST 48
+  it("debería permitir actualizar la prioridad de una entrega", async () => {
+    const created = await createDelivery();
+
+    expect(created.status).to.equal(201);
+
+    const deliveryId = created.body.payload._id;
+
+    const response = await request(app)
+      .put(`/api/deliveries/${deliveryId}`)
+      .send({
+        priority: DELIVERY_PRIORITY.HIGH
+      });
+
+    expect(response.status).to.equal(200);
+    expect(response.body.status).to.equal("success");
+
+    expect(response.body.payload.priority).to.equal(
+      DELIVERY_PRIORITY.HIGH
+    );
+
+    const savedDelivery = await Delivery.findById(deliveryId);
+
+    expect(savedDelivery.priority).to.equal(
+      DELIVERY_PRIORITY.HIGH
+    );
+
+    // Verificamos que los demás campos permanezcan intactos.
+    expect(savedDelivery.status).to.equal(
+      DELIVERY_STATUS.PENDING
+    );
+
+    expect(savedDelivery.order.toString()).to.equal(
+      order._id.toString()
+    );
+
+    expect(savedDelivery.driver).to.be.null;
+    expect(savedDelivery.assignedAt).to.be.null;
+    expect(savedDelivery.deliveredAt).to.be.null;
+    expect(savedDelivery.proofs).to.be.an("array").that.is.empty;
+  });
+
 });

@@ -53,6 +53,22 @@ class UsersRepository {
     ).select("-password");
   }
 
+  // Agregar un documento mediante una actualización atómica.
+  async addDocument(id, document) {
+    return User.findByIdAndUpdate(
+      id,
+      {
+        $push: {
+          documents: document
+        }
+      },
+      {
+        new: true,
+        runValidators: true
+      }
+    ).select("-password");
+  }
+
   async delete(id) {
     return User.findByIdAndDelete(id).select("-password");
   }

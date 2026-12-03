@@ -1,7 +1,26 @@
-node_modules
-npm-debug.log*
-.DS_Store
+# Dependencias
+node_modules/
+
+# Archivos de entorno
 .env
-.env.test
+.env.*
+!.env.example
+!.env.test.example
+
+# Logs
+npm-debug.log*
 /logs/
+
+# Archivos cargados
 /uploads/
+
+# Cobertura de tests
+/coverage/
+
+# Archivos temporales
+/tmp/
+*.tmp
+
+# Archivos del sistema operativo
+.DS_Store
+Thumbs.db

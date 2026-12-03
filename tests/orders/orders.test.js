@@ -1066,4 +1066,277 @@ describe("Orders API", () => {
     );
   });
 
+    // Tests de regresión de seguridad.
+
+  // TEST 36
+  it("debería rechazar campos desconocidos al crear un pedido", async () => {
+    const response = await createOrder({
+      ...buildOrder(customer._id),
+      unexpectedField: "valor no permitido"
+    });
+
+    expect(response.status).to.equal(400);
+    expect(response.body.status).to.equal("error");
+    expect(response.body.code).to.equal("VALIDATION_ERROR");
+
+    const total = await Order.countDocuments({
+      customer: customer._id
+    });
+
+    expect(total).to.equal(0);
+  });
+
+  // TEST 37
+  it("debería impedir manipular importes calculados al crear un pedido", async () => {
+    const invalidFields = [
+      { total: 1 },
+      { shippingCost: 0 }
+    ];
+
+    for (const fields of invalidFields) {
+      const response = await createOrder({
+        ...buildOrder(customer._id),
+        ...fields
+      });
+
+      expect(response.status).to.equal(400);
+      expect(response.body.status).to.equal("error");
+      expect(response.body.code).to.equal("VALIDATION_ERROR");
+    }
+
+    const total = await Order.countDocuments({
+      customer: customer._id
+    });
+
+    expect(total).to.equal(0);
+  });
+
+  // TEST 38
+  it("debería impedir establecer campos internos al crear un pedido", async () => {
+    const invalidFields = [
+      { status: ORDER_STATUS.ASSIGNED },
+      { delivery: new mongoose.Types.ObjectId().toString() }
+    ];
+
+    for (const fields of invalidFields) {
+      const response = await createOrder({
+        ...buildOrder(customer._id),
+        ...fields
+      });
+
+      expect(response.status).to.equal(400);
+      expect(response.body.status).to.equal("error");
+      expect(response.body.code).to.equal("VALIDATION_ERROR");
+    }
+
+    const total = await Order.countDocuments({
+      customer: customer._id
+    });
+
+    expect(total).to.equal(0);
+  });
+
+  // TEST 39
+  it("debería rechazar identificadores de clientes inválidos al crear un pedido", async () => {
+    const invalidCustomers = [
+      "123",
+      "hola",
+      null,
+      123,
+      { $ne: null },
+      [customer._id.toString()]
+    ];
+
+    for (const customerId of invalidCustomers) {
+      const response = await createOrder(
+        buildOrder(customerId)
+      );
+
+      expect(response.status).to.equal(400);
+      expect(response.body.status).to.equal("error");
+      expect(response.body.code).to.equal("INVALID_ID");
+    }
+
+    const total = await Order.countDocuments({
+      customer: customer._id
+    });
+
+    expect(total).to.equal(0);
+  });
+
+  // TEST 40
+  it("debería rechazar items inválidos antes de calcular el total", async () => {
+    const invalidItems = [
+      null,
+      [],
+      {},
+      { name: "", quantity: 1, price: 100 },
+      { name: "Paquete", quantity: 0, price: 100 },
+      { name: "Paquete", quantity: -1, price: 100 },
+      { name: "Paquete", quantity: "2", price: 100 },
+      { name: "Paquete", quantity: 1, price: -100 },
+      { name: "Paquete", quantity: 1, price: "100" },
+      { name: "Paquete", quantity: true, price: 100 }
+    ];
+
+    for (const item of invalidItems) {
+      const response = await createOrder({
+        ...buildOrder(customer._id),
+        items: [item]
+      });
+
+      expect(response.status).to.equal(400);
+      expect(response.body.status).to.equal("error");
+      expect(response.body.code).to.equal("VALIDATION_ERROR");
+    }
+
+    const total = await Order.countDocuments({
+      customer: customer._id
+    });
+
+    expect(total).to.equal(0);
+  });
+
+  // TEST 41
+  it("debería impedir modificar campos protegidos mediante el operador $set", async () => {
+    const createResponse = await createOrder();
+
+    expect(createResponse.status).to.equal(201);
+
+    const orderId = createResponse.body.payload._id;
+
+    const response = await request(app)
+      .put(`/api/orders/${orderId}`)
+      .send({
+        $set: {
+          total: 1,
+          shippingCost: 0,
+          declaredValue: 1
+        }
+      });
+
+    expect(response.status).to.equal(400);
+    expect(response.body.status).to.equal("error");
+    expect(response.body.code).to.equal("VALIDATION_ERROR");
+
+    const savedOrder = await Order.findById(orderId);
+
+    expect(savedOrder.total).to.equal(260);
+    expect(savedOrder.shippingCost).to.equal(10);
+    expect(savedOrder.declaredValue).to.equal(250);
+  });
+
+  // TEST 42
+  it("debería impedir agregar items mediante el operador $push", async () => {
+    const createResponse = await createOrder();
+
+    expect(createResponse.status).to.equal(201);
+
+    const orderId = createResponse.body.payload._id;
+
+    const response = await request(app)
+      .put(`/api/orders/${orderId}`)
+      .send({
+        $push: {
+          items: {
+            name: "Paquete no autorizado",
+            quantity: 1,
+            price: 100
+          }
+        }
+      });
+
+    expect(response.status).to.equal(400);
+    expect(response.body.status).to.equal("error");
+    expect(response.body.code).to.equal("VALIDATION_ERROR");
+
+    const savedOrder = await Order.findById(orderId);
+
+    expect(savedOrder.items).to.have.lengthOf(2);
+    expect(savedOrder.total).to.equal(260);
+  });
+
+  // TEST 43
+  it("debería impedir modificar el total mediante el operador $inc", async () => {
+    const createResponse = await createOrder();
+
+    expect(createResponse.status).to.equal(201);
+
+    const orderId = createResponse.body.payload._id;
+
+    const response = await request(app)
+      .put(`/api/orders/${orderId}`)
+      .send({
+        $inc: {
+          total: -250
+        }
+      });
+
+    expect(response.status).to.equal(400);
+    expect(response.body.status).to.equal("error");
+    expect(response.body.code).to.equal("VALIDATION_ERROR");
+
+    const savedOrder = await Order.findById(orderId);
+
+    expect(savedOrder.total).to.equal(260);
+  });
+
+  // TEST 44
+  it("debería rechazar campos desconocidos al actualizar un pedido", async () => {
+    const createResponse = await createOrder();
+
+    expect(createResponse.status).to.equal(201);
+
+    const orderId = createResponse.body.payload._id;
+
+    const response = await request(app)
+      .put(`/api/orders/${orderId}`)
+      .send({
+        status: ORDER_STATUS.ASSIGNED,
+        unexpectedField: "valor no permitido"
+      });
+
+    expect(response.status).to.equal(400);
+    expect(response.body.status).to.equal("error");
+    expect(response.body.code).to.equal("VALIDATION_ERROR");
+
+    const savedOrder = await Order.findById(orderId);
+
+    expect(savedOrder.status).to.equal(ORDER_STATUS.CREATED);
+  });
+
+  // TEST 45
+  it("debería permitir actualizar la prioridad de un pedido", async () => {
+    const createResponse = await createOrder();
+
+    expect(createResponse.status).to.equal(201);
+
+    const orderId = createResponse.body.payload._id;
+
+    const response = await request(app)
+      .put(`/api/orders/${orderId}`)
+      .send({
+        priority: DELIVERY_PRIORITY.HIGH
+      });
+
+    expect(response.status).to.equal(200);
+    expect(response.body.status).to.equal("success");
+    expect(response.body.payload.priority).to.equal(
+      DELIVERY_PRIORITY.HIGH
+    );
+
+    const savedOrder = await Order.findById(orderId);
+
+    expect(savedOrder.priority).to.equal(
+      DELIVERY_PRIORITY.HIGH
+    );
+
+    // Verificamos que los demás campos permanezcan intactos.
+    expect(savedOrder.status).to.equal(ORDER_STATUS.CREATED);
+    expect(savedOrder.total).to.equal(260);
+    expect(savedOrder.shippingCost).to.equal(10);
+    expect(savedOrder.declaredValue).to.equal(250);
+    expect(savedOrder.items).to.have.lengthOf(2);
+  });
+
 });

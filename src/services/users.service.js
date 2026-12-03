@@ -23,6 +23,21 @@ const ALLOWED_USER_DOCUMENT_TYPES = [
   DOCUMENT_TYPES.DRIVER_LICENSE
 ];
 
+const ALLOWED_CREATE_FIELDS = Object.freeze([
+  "firstName",
+  "lastName",
+  "email",
+  "password",
+  "role"
+]);
+
+const ALLOWED_UPDATE_FIELDS = Object.freeze([
+  "firstName",
+  "lastName",
+  "email",
+  "password"
+]);
+
 class UsersService {
   async findAll(query = {}) {
     const { page, limit } = validatePagination(query);
@@ -59,10 +74,27 @@ class UsersService {
 
   async create(user) {
     if (
+      !user ||
+      typeof user !== "object" ||
+      Array.isArray(user)
+    ) {
+      throw new AppError(ErrorDictionary.VALIDATION_ERROR);
+    }
+
+    if (
       user.role !== undefined &&
       user.role !== USER_ROLES.CUSTOMER
     ) {
       throw new AppError(ErrorDictionary.USER_ROLE_FORBIDDEN);
+    }
+
+    // Rechazar campos no permitidos durante la creación.
+    if (
+      Object.keys(user).some(
+        (field) => !ALLOWED_CREATE_FIELDS.includes(field)
+      )
+    ) {
+      throw new AppError(ErrorDictionary.VALIDATION_ERROR);
     }
 
     // Validar la contraseña antes de consultar MongoDB.
@@ -73,7 +105,18 @@ class UsersService {
       throw new AppError(ErrorDictionary.INVALID_PASSWORD);
     }
 
-    const existingUser = await usersRepository.findByEmail(user.email);
+    if (
+      typeof user.email !== "string" ||
+      !user.email.trim()
+    ) {
+      throw new AppError(ErrorDictionary.VALIDATION_ERROR);
+    }
+
+    const normalizedEmail = user.email.trim().toLowerCase();
+
+    const existingUser = await usersRepository.findByEmail(
+      normalizedEmail
+    );
 
     if (existingUser) {
       throw new AppError(ErrorDictionary.EMAIL_ALREADY_EXISTS);
@@ -81,23 +124,45 @@ class UsersService {
 
     const hashedPassword = await bcrypt.hash(user.password, 12);
 
+    // Construir explícitamente los datos permitidos.
     return usersRepository.create({
-      ...user,
+      firstName: user.firstName,
+      lastName: user.lastName,
+      email: normalizedEmail,
       password: hashedPassword,
-      role: user.role || USER_ROLES.CUSTOMER
+      role: USER_ROLES.CUSTOMER
     });
   }
 
   async update(id, user) {
-    const dataToUpdate = { ...user };
+    if (
+      !user ||
+      typeof user !== "object" ||
+      Array.isArray(user)
+    ) {
+      throw new AppError(ErrorDictionary.VALIDATION_ERROR);
+    }
 
-    if (dataToUpdate.role !== undefined) {
+    if (user.role !== undefined) {
       throw new AppError(ErrorDictionary.USER_ROLE_UPDATE_FORBIDDEN);
     }
 
-    // Los documentos solo pueden agregarse mediante Multer.
-    if (dataToUpdate.documents !== undefined) {
+    // Rechazar campos protegidos y operadores de MongoDB.
+    if (
+      Object.keys(user).some(
+        (field) => !ALLOWED_UPDATE_FIELDS.includes(field)
+      )
+    ) {
       throw new AppError(ErrorDictionary.VALIDATION_ERROR);
+    }
+
+    const dataToUpdate = {};
+
+    // Incorporar únicamente los campos autorizados.
+    for (const field of ALLOWED_UPDATE_FIELDS) {
+      if (Object.hasOwn(user, field)) {
+        dataToUpdate[field] = user[field];
+      }
     }
 
     if (dataToUpdate.password !== undefined) {
@@ -112,6 +177,28 @@ class UsersService {
         dataToUpdate.password,
         12
       );
+    }
+
+    if (dataToUpdate.email !== undefined) {
+      if (
+        typeof dataToUpdate.email !== "string" ||
+        !dataToUpdate.email.trim()
+      ) {
+        throw new AppError(ErrorDictionary.VALIDATION_ERROR);
+      }
+
+      dataToUpdate.email = dataToUpdate.email.trim().toLowerCase();
+
+      const existingUser = await usersRepository.findByEmail(
+        dataToUpdate.email
+      );
+
+      if (
+        existingUser &&
+        existingUser._id.toString() !== id.toString()
+      ) {
+        throw new AppError(ErrorDictionary.EMAIL_ALREADY_EXISTS);
+      }
     }
 
     const updatedUser = await usersRepository.update(
@@ -136,7 +223,7 @@ class UsersService {
     return deletedUser;
   }
 
-  // Asociar un documento a un usuario
+  // Asociar un documento a un usuario.
   async addDocument(id, file, documentType) {
     try {
       if (!file) {
@@ -147,14 +234,8 @@ class UsersService {
         throw new AppError(ErrorDictionary.INVALID_DOCUMENT_TYPE);
       }
 
-      if (!mongoose.isValidObjectId(id)) {
+      if (!mongoose.isObjectIdOrHexString(id)) {
         throw new AppError(ErrorDictionary.INVALID_ID);
-      }
-
-      const user = await usersRepository.findById(id);
-
-      if (!user) {
-        throw new AppError(ErrorDictionary.USER_NOT_FOUND);
       }
 
       await moveUserDocument(file, documentType);
@@ -170,9 +251,11 @@ class UsersService {
         uploadedAt: new Date()
       };
 
-      const updatedUser = await usersRepository.update(id, {
-        documents: [...user.documents, document]
-      });
+      // Agregar el documento mediante una actualización atómica.
+      const updatedUser = await usersRepository.addDocument(
+        id,
+        document
+      );
 
       if (!updatedUser) {
         throw new AppError(ErrorDictionary.USER_NOT_FOUND);
@@ -190,9 +273,11 @@ class UsersService {
         try {
           await fs.unlink(file.path);
         } catch (cleanupError) {
-          logger.error(
-            `No se pudo eliminar el archivo ${file.path}: ${cleanupError.message}`
-          );
+          if (cleanupError.code !== "ENOENT") {
+            logger.error(
+              `No se pudo eliminar el archivo ${file.path}: ${cleanupError.message}`
+            );
+          }
         }
       }
 

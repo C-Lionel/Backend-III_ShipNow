@@ -2,7 +2,7 @@ import winston from "winston";
 import "winston-daily-rotate-file";
 import { config } from "../config/config.js";
 
-// Niveles personalizados de logging
+// Niveles personalizados de logging.
 const levels = {
   fatal: 0,
   error: 1,
@@ -21,40 +21,63 @@ winston.addColors({
   debug: "magenta"
 });
 
-// Formato de los mensajes
+// Formato de los mensajes.
 const logFormat = winston.format.printf(
   ({ timestamp, level, message }) => {
     return `${timestamp} [${level}] ${message}`;
   }
 );
 
-// Logger centralizado
-const logger = winston.createLogger({
-  levels,
-  level: config.nodeEnv === "production" ? "info" : "debug",
-  format: winston.format.combine(
-    winston.format.timestamp({ format: "YYYY-MM-DD HH:mm:ss" }),
-    logFormat
-  ),
-  transports: [
-    // Mostrar logs en consola
+const transports = [];
+
+// Mostrar logs en consola durante desarrollo.
+if (config.nodeEnv === "development") {
+  transports.push(
     new winston.transports.Console({
       format: winston.format.combine(
-        winston.format.timestamp({ format: "YYYY-MM-DD HH:mm:ss" }),
+        winston.format.timestamp({
+          format: "YYYY-MM-DD HH:mm:ss"
+        }),
         winston.format.colorize({ level: true }),
         logFormat
       )
-    }),
+    })
+  );
+}
 
-    // Guardar errores en archivos con rotación
+// Guardar logs en archivos fuera del entorno de testing.
+if (config.nodeEnv !== "test") {
+  transports.push(
     new winston.transports.DailyRotateFile({
       filename: "logs/error-%DATE%.log",
       datePattern: "YYYY-MM-DD",
       level: "error",
       maxSize: "10m",
       maxFiles: "14d"
+    }),
+
+    new winston.transports.DailyRotateFile({
+      filename: "logs/combined-%DATE%.log",
+      datePattern: "YYYY-MM-DD",
+      level: config.logLevel,
+      maxSize: "10m",
+      maxFiles: "14d"
     })
-  ]
+  );
+}
+
+// Logger centralizado.
+const logger = winston.createLogger({
+  levels,
+  level: config.logLevel,
+  silent: config.nodeEnv === "test",
+  format: winston.format.combine(
+    winston.format.timestamp({
+      format: "YYYY-MM-DD HH:mm:ss"
+    }),
+    logFormat
+  ),
+  transports
 });
 
 export default logger;

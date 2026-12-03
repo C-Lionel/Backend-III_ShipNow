@@ -1,4 +1,3 @@
-
 import mongoose from "mongoose";
 import bcrypt from "bcryptjs";
 
@@ -7,17 +6,17 @@ import Order from "../models/order.model.js";
 import Delivery from "../models/delivery.model.js";
 
 import { USER_ROLES } from "../constants/index.js";
+import { config } from "../config/config.js";
 
 import { generateMockUsers } from "../mocks/users.mock.js";
 import { generateMockOrders } from "../mocks/orders.mock.js";
 import { generateMockDeliveries } from "../mocks/deliveries.mock.js";
 
+import mocksService from "./mocks.service.js";
+
 import AppError from "../utils/errors.js";
 import { ErrorDictionary } from "../utils/errorDictionary.js";
-
 import logger from "../utils/logger.js";
-
-
 
 class MocksSeedService {
   async seedUsers(quantity, session) {
@@ -102,20 +101,12 @@ class MocksSeedService {
 
   async seed(quantity = 10) {
     // El seed solamente puede ejecutarse en desarrollo.
-    if (process.env.NODE_ENV !== "development") {
+    if (config.nodeEnv !== "development") {
       throw new AppError(ErrorDictionary.SEED_FORBIDDEN);
     }
 
-    // Validamos la cantidad solicitada.
-    const qty = Number(quantity);
-
-    if (
-      !Number.isInteger(qty) ||
-      qty < 1 ||
-      qty > 100
-    ) {
-      throw new AppError(ErrorDictionary.INVALID_MOCK_QUANTITY);
-    }
+    // Reutilizar la validación centralizada de cantidades.
+    const qty = mocksService.validateQuantity(quantity);
 
     logger.info(`Iniciando seed de ShipNow con cantidad: ${qty}`);
 

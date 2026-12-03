@@ -1,4 +1,3 @@
-
 import { expect } from "chai";
 import request from "supertest";
 
@@ -27,17 +26,16 @@ describe("Logger API", () => {
     expect(logger.levels).to.have.property("debug", 5);
   });
 
-  it("debería utilizar el nivel debug en testing", () => {
-    expect(logger.level).to.equal("debug");
+  it("debería utilizar el nivel error por defecto en testing", () => {
+    expect(logger.level).to.equal("error");
   });
 
-  it("debería tener configurado un transporte de consola", () => {
-    const consoleTransport = logger.transports.find(
-      (transport) => transport instanceof logger.transports[0].constructor &&
-        transport.name === "console"
-    );
+  it("no debería tener transportes configurados en testing", () => {
+    expect(logger.transports).to.be.an("array").that.is.empty;
+  });
 
-    expect(consoleTransport).to.exist;
+  it("debería mantener el logger silenciado en testing", () => {
+    expect(logger.silent).to.equal(true);
   });
 
 });

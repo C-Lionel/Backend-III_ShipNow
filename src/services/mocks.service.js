@@ -1,4 +1,3 @@
-
 import mongoose from "mongoose";
 
 import { USER_ROLES } from "../constants/index.js";
@@ -8,22 +7,31 @@ import { generateMockOrders } from "../mocks/orders.mock.js";
 import { generateMockDeliveries } from "../mocks/deliveries.mock.js";
 
 import AppError from "../utils/errors.js";
-
 import { ErrorDictionary } from "../utils/errorDictionary.js";
-
 import logger from "../utils/logger.js";
 
 class MocksService {
   validateQuantity(quantity) {
+    // Aceptar únicamente números o strings de dígitos decimales.
+    const isValidType =
+      typeof quantity === "number" ||
+      (
+        typeof quantity === "string" &&
+        /^[0-9]+$/.test(quantity)
+      );
+
+    if (!isValidType) {
+      throw new AppError(ErrorDictionary.INVALID_MOCK_QUANTITY);
+    }
+
     const parsedQuantity = Number(quantity);
 
+    // Validar que la cantidad sea un entero entre 1 y 100.
     if (
       !Number.isInteger(parsedQuantity) ||
       parsedQuantity < 1 ||
       parsedQuantity > 100
     ) {
-      logger.warning(`Cantidad inválida solicitada para mocks: ${String(quantity)}`);
-
       throw new AppError(ErrorDictionary.INVALID_MOCK_QUANTITY);
     }
 

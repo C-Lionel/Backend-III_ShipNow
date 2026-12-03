@@ -13,6 +13,28 @@ import {
   DELIVERY_PRIORITY
 } from "../constants/index.js";
 
+const ALLOWED_CREATE_FIELDS = Object.freeze([
+  "customer",
+  "items",
+  "deliveryAddress",
+  "declaredValue",
+  "priority"
+]);
+
+const ALLOWED_UPDATE_FIELDS = Object.freeze([
+  "status",
+  "priority"
+]);
+
+const PROTECTED_FIELDS = Object.freeze([
+  "customer",
+  "items",
+  "total",
+  "shippingCost",
+  "declaredValue",
+  "delivery"
+]);
+
 class OrdersService {
   async findAll(query = {}) {
     const { page, limit } = validatePagination(query);
@@ -72,12 +94,42 @@ class OrdersService {
   }
 
   async create(orderData) {
+    if (
+      !orderData ||
+      typeof orderData !== "object" ||
+      Array.isArray(orderData)
+    ) {
+      throw new AppError(ErrorDictionary.VALIDATION_ERROR);
+    }
+
+    // Rechazar campos no permitidos durante la creación.
+    if (
+      Object.keys(orderData).some(
+        (field) => !ALLOWED_CREATE_FIELDS.includes(field)
+      )
+    ) {
+      throw new AppError(ErrorDictionary.VALIDATION_ERROR);
+    }
+
     // Validar los items antes de consultar MongoDB.
-    if (!Array.isArray(orderData.items) || orderData.items.length === 0) {
+    if (
+      !Array.isArray(orderData.items) ||
+      orderData.items.length === 0
+    ) {
       throw new AppError(ErrorDictionary.ORDER_ITEMS_REQUIRED);
     }
 
-    const customer = await usersRepository.findById(orderData.customer);
+    // Validar el identificador del cliente.
+    if (
+      typeof orderData.customer !== "string" ||
+      !mongoose.isObjectIdOrHexString(orderData.customer)
+    ) {
+      throw new AppError(ErrorDictionary.INVALID_ID);
+    }
+
+    const customer = await usersRepository.findById(
+      orderData.customer
+    );
 
     if (!customer) {
       throw new AppError(ErrorDictionary.ORDER_CUSTOMER_NOT_FOUND);
@@ -87,7 +139,33 @@ class OrdersService {
       throw new AppError(ErrorDictionary.INVALID_CUSTOMER_ROLE);
     }
 
-    const itemsTotal = orderData.items.reduce(
+    // Validar los items antes de calcular el total.
+    for (const item of orderData.items) {
+      if (
+        !item ||
+        typeof item !== "object" ||
+        Array.isArray(item) ||
+        typeof item.name !== "string" ||
+        !item.name.trim() ||
+        typeof item.quantity !== "number" ||
+        !Number.isFinite(item.quantity) ||
+        item.quantity < 1 ||
+        typeof item.price !== "number" ||
+        !Number.isFinite(item.price) ||
+        item.price < 0
+      ) {
+        throw new AppError(ErrorDictionary.VALIDATION_ERROR);
+      }
+    }
+
+    // Seleccionar únicamente los campos permitidos de cada item.
+    const items = orderData.items.map((item) => ({
+      name: item.name,
+      quantity: item.quantity,
+      price: item.price
+    }));
+
+    const itemsTotal = items.reduce(
       (sum, item) => sum + item.price * item.quantity,
       0
     );
@@ -96,8 +174,15 @@ class OrdersService {
 
     const shippingCost = 10;
 
+    if (!Number.isFinite(itemsTotal + shippingCost)) {
+      throw new AppError(ErrorDictionary.VALIDATION_ERROR);
+    }
+
+    // Construir explícitamente los datos del pedido.
     const newOrder = await ordersRepository.create({
-      ...orderData,
+      customer: orderData.customer,
+      items,
+      deliveryAddress: orderData.deliveryAddress,
       declaredValue,
       shippingCost,
       total: itemsTotal + shippingCost,
@@ -112,26 +197,44 @@ class OrdersService {
   }
 
   async update(id, orderData) {
-    const protectedFields = [
-      "customer",
-      "items",
-      "total",
-      "shippingCost",
-      "declaredValue",
-      "delivery"
-    ];
+    if (
+      !orderData ||
+      typeof orderData !== "object" ||
+      Array.isArray(orderData)
+    ) {
+      throw new AppError(ErrorDictionary.VALIDATION_ERROR);
+    }
 
-    const hasProtectedFields = protectedFields.some(
-      (field) => orderData[field] !== undefined
+    // Conservar el código de error específico para campos protegidos.
+    const hasProtectedFields = PROTECTED_FIELDS.some(
+      (field) => Object.hasOwn(orderData, field)
     );
 
     if (hasProtectedFields) {
       throw new AppError(ErrorDictionary.ORDER_PROTECTED_FIELDS);
     }
 
+    // Rechazar operadores de MongoDB y campos no autorizados.
+    if (
+      Object.keys(orderData).some(
+        (field) => !ALLOWED_UPDATE_FIELDS.includes(field)
+      )
+    ) {
+      throw new AppError(ErrorDictionary.VALIDATION_ERROR);
+    }
+
+    const dataToUpdate = {};
+
+    // Incorporar únicamente los campos autorizados.
+    for (const field of ALLOWED_UPDATE_FIELDS) {
+      if (Object.hasOwn(orderData, field)) {
+        dataToUpdate[field] = orderData[field];
+      }
+    }
+
     const updatedOrder = await ordersRepository.update(
       id,
-      orderData
+      dataToUpdate
     );
 
     if (!updatedOrder) {

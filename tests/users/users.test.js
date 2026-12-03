@@ -936,5 +936,335 @@ it("debería impedir registrar un usuario con rol de administrador", async () =>
       });
     }
   });
-  
+
+    // Tests de regresión de seguridad.
+
+  // TEST 30
+  it("debería impedir registrar usuarios con documentos enviados directamente", async () => {
+    const email = `documents.security.${Date.now()}@ejemplo.com`;
+
+    try {
+      const response = await request(app)
+        .post("/api/users")
+        .send({
+          firstName: "Usuario",
+          lastName: "Seguridad",
+          email,
+          password: "Test123456",
+          documents: []
+        });
+
+      expect(response.status).to.equal(400);
+      expect(response.body.status).to.equal("error");
+      expect(response.body.code).to.equal("VALIDATION_ERROR");
+
+      const savedUser = await User.findOne({ email });
+
+      expect(savedUser).to.be.null;
+
+    } finally {
+      await User.deleteMany({ email });
+    }
+  });
+
+  // TEST 31
+  it("debería rechazar campos desconocidos al crear un usuario", async () => {
+    const email = `unknown.create.${Date.now()}@ejemplo.com`;
+
+    try {
+      const response = await request(app)
+        .post("/api/users")
+        .send({
+          firstName: "Usuario",
+          lastName: "Seguridad",
+          email,
+          password: "Test123456",
+          unexpectedField: "valor no permitido"
+        });
+
+      expect(response.status).to.equal(400);
+      expect(response.body.status).to.equal("error");
+      expect(response.body.code).to.equal("VALIDATION_ERROR");
+
+      const savedUser = await User.findOne({ email });
+
+      expect(savedUser).to.be.null;
+
+    } finally {
+      await User.deleteMany({ email });
+    }
+  });
+
+  // TEST 32
+  it("debería impedir modificar el rol mediante operadores de MongoDB", async () => {
+    const email = `operator.role.${Date.now()}@ejemplo.com`;
+
+    try {
+      const user = await User.create({
+        firstName: "Usuario",
+        lastName: "Seguridad",
+        email,
+        password: "Test123456",
+        role: "customer"
+      });
+
+      const response = await request(app)
+        .put(`/api/users/${user._id}`)
+        .send({
+          $set: {
+            role: "admin"
+          }
+        });
+
+      expect(response.status).to.equal(400);
+      expect(response.body.status).to.equal("error");
+      expect(response.body.code).to.equal("VALIDATION_ERROR");
+
+      const savedUser = await User.findById(user._id);
+
+      expect(savedUser.role).to.equal("customer");
+
+    } finally {
+      await User.deleteMany({ email });
+    }
+  });
+
+  // TEST 33
+  it("debería impedir agregar documentos mediante operadores de MongoDB", async () => {
+    const email = `operator.documents.${Date.now()}@ejemplo.com`;
+
+    try {
+      const user = await User.create({
+        firstName: "Usuario",
+        lastName: "Seguridad",
+        email,
+        password: "Test123456",
+        role: "customer"
+      });
+
+      const response = await request(app)
+        .put(`/api/users/${user._id}`)
+        .send({
+          $push: {
+            documents: {
+              originalName: "documento.png",
+              fileName: "documento-prueba.png",
+              mimeType: "image/png",
+              documentType: "user_document",
+              size: 100,
+              path: "user-documents/documento-prueba.png"
+            }
+          }
+        });
+
+      expect(response.status).to.equal(400);
+      expect(response.body.status).to.equal("error");
+      expect(response.body.code).to.equal("VALIDATION_ERROR");
+
+      const savedUser = await User.findById(user._id);
+
+      expect(savedUser.documents).to.be.an("array").that.is.empty;
+
+    } finally {
+      await User.deleteMany({ email });
+    }
+  });
+
+  // TEST 34
+  it("debería rechazar campos desconocidos al actualizar un usuario", async () => {
+    const email = `unknown.update.${Date.now()}@ejemplo.com`;
+
+    try {
+      const user = await User.create({
+        firstName: "Usuario",
+        lastName: "Original",
+        email,
+        password: "Test123456",
+        role: "customer"
+      });
+
+      const response = await request(app)
+        .put(`/api/users/${user._id}`)
+        .send({
+          lastName: "Modificado",
+          unexpectedField: "valor no permitido"
+        });
+
+      expect(response.status).to.equal(400);
+      expect(response.body.status).to.equal("error");
+      expect(response.body.code).to.equal("VALIDATION_ERROR");
+
+      const savedUser = await User.findById(user._id);
+
+      expect(savedUser.lastName).to.equal("Original");
+
+    } finally {
+      await User.deleteMany({ email });
+    }
+  });
+
+  // TEST 35
+  it("debería impedir actualizar un usuario con un email ya registrado", async () => {
+    const prefix = `duplicate.update.${Date.now()}`;
+
+    const emails = [
+      `${prefix}.first@ejemplo.com`,
+      `${prefix}.second@ejemplo.com`
+    ];
+
+    try {
+      const users = await User.insertMany(
+        emails.map((email) => ({
+          firstName: "Usuario",
+          lastName: "Duplicado",
+          email,
+          password: "Test123456",
+          role: "customer"
+        }))
+      );
+
+      const response = await request(app)
+        .put(`/api/users/${users[0]._id}`)
+        .send({
+          email: emails[1]
+        });
+
+      expect(response.status).to.equal(409);
+      expect(response.body.status).to.equal("error");
+      expect(response.body.code).to.equal("EMAIL_ALREADY_EXISTS");
+
+      const savedUser = await User.findById(users[0]._id);
+
+      expect(savedUser.email).to.equal(emails[0]);
+
+    } finally {
+      await User.deleteMany({
+        email: { $in: emails }
+      });
+    }
+  });
+
+  // TEST 36
+  it("debería normalizar el email al crear un usuario", async () => {
+    const email = `normalize.create.${Date.now()}@ejemplo.com`;
+
+    try {
+      const response = await request(app)
+        .post("/api/users")
+        .send({
+          firstName: "Usuario",
+          lastName: "Normalizacion",
+          email: `  ${email.toUpperCase()}  `,
+          password: "Test123456"
+        });
+
+      expect(response.status).to.equal(201);
+      expect(response.body.status).to.equal("success");
+      expect(response.body.payload.email).to.equal(email);
+      expect(response.body.payload).to.not.have.property("password");
+
+      const savedUser = await User.findOne({ email });
+
+      expect(savedUser).to.not.be.null;
+      expect(savedUser.email).to.equal(email);
+
+    } finally {
+      await User.deleteMany({ email });
+    }
+  });
+
+  // TEST 37
+  it("debería normalizar el email al actualizar un usuario", async () => {
+    const prefix = `normalize.update.${Date.now()}`;
+
+    const originalEmail = `${prefix}.original@ejemplo.com`;
+    const updatedEmail = `${prefix}.updated@ejemplo.com`;
+
+    try {
+      const user = await User.create({
+        firstName: "Usuario",
+        lastName: "Normalizacion",
+        email: originalEmail,
+        password: "Test123456",
+        role: "customer"
+      });
+
+      const response = await request(app)
+        .put(`/api/users/${user._id}`)
+        .send({
+          email: `  ${updatedEmail.toUpperCase()}  `
+        });
+
+      expect(response.status).to.equal(200);
+      expect(response.body.status).to.equal("success");
+      expect(response.body.payload.email).to.equal(updatedEmail);
+      expect(response.body.payload).to.not.have.property("password");
+
+      const savedUser = await User.findById(user._id);
+
+      expect(savedUser.email).to.equal(updatedEmail);
+
+    } finally {
+      await User.deleteMany({
+        email: {
+          $in: [originalEmail, updatedEmail]
+        }
+      });
+    }
+  });
+
+  // TEST 38
+  it("debería impedir registrar emails duplicados en solicitudes concurrentes", async () => {
+    const email = `concurrent.email.${Date.now()}@ejemplo.com`;
+
+    const newUser = {
+      firstName: "Usuario",
+      lastName: "Concurrencia",
+      email,
+      password: "Test123456"
+    };
+
+    try {
+      // Garantizar que los índices del modelo estén disponibles.
+      await User.init();
+
+      const responses = await Promise.all([
+        request(app)
+          .post("/api/users")
+          .send(newUser),
+
+        request(app)
+          .post("/api/users")
+          .send(newUser)
+      ]);
+
+      const statuses = responses
+        .map((response) => response.status)
+        .sort((a, b) => a - b);
+
+      expect(statuses).to.deep.equal([201, 409]);
+
+      const successResponse = responses.find(
+        (response) => response.status === 201
+      );
+
+      const errorResponse = responses.find(
+        (response) => response.status === 409
+      );
+
+      expect(successResponse.body.status).to.equal("success");
+      expect(successResponse.body.payload).to.not.have.property("password");
+
+      expect(errorResponse.body.status).to.equal("error");
+      expect(errorResponse.body.code).to.equal("EMAIL_ALREADY_EXISTS");
+
+      const total = await User.countDocuments({ email });
+
+      expect(total).to.equal(1);
+
+    } finally {
+      await User.deleteMany({ email });
+    }
+  });
+
 });

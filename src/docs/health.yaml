@@ -1,4 +1,3 @@
-
 paths:
   /api/health:
     get:
@@ -6,8 +5,9 @@ paths:
       summary: Verificar el estado del servidor
       description: >
         Comprueba que la API está funcionando.
-        Devuelve el estado del servidor y la fecha y hora
-        actuales en formato ISO 8601.
+        Devuelve el estado del servidor, el entorno de ejecución,
+        el tiempo de actividad del proceso en segundos y la fecha
+        y hora actuales en formato ISO 8601.
         No verifica la conexión con MongoDB.
       responses:
         "200":
@@ -18,12 +18,24 @@ paths:
                 type: object
                 required:
                   - status
+                  - environment
+                  - uptime
                   - timestamp
                 properties:
                   status:
                     type: string
                     enum: [ok]
                     example: ok
+                  environment:
+                    type: string
+                    enum: [development, test, production]
+                    description: Entorno de ejecución de la aplicación
+                    example: development
+                  uptime:
+                    type: integer
+                    minimum: 0
+                    description: Tiempo de actividad del proceso en segundos
+                    example: 28
                   timestamp:
                     type: string
                     format: date-time

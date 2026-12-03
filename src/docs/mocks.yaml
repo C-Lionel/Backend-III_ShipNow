@@ -1,4 +1,3 @@
-
 paths:
   /api/mocks/users:
     get:
@@ -7,17 +6,29 @@ paths:
       description: >
         Genera usuarios mock con rol customer.
         No los guarda en MongoDB y no devuelve sus contraseñas.
+        Disponible únicamente en development y test.
+
       parameters:
         - name: qty
           in: query
           required: false
-          description: Cantidad de usuarios a generar (entre 1 y 100).
+          description: |
+            Cantidad de usuarios a generar (entre 1 y 100).
+
+            Si se omite, se utiliza 10.
+
+            Solo se acepta un valor formado por dígitos decimales
+            del 0 al 9, sin espacios ni signos.
+
+            No se admiten parámetros repetidos, arrays, objetos,
+            operadores NoSQL ni notación científica o hexadecimal.
           schema:
             type: integer
             minimum: 1
             maximum: 100
             default: 10
             example: 5
+
       responses:
         "200":
           description: Usuarios simulados generados correctamente
@@ -32,18 +43,43 @@ paths:
                         type: array
                         items:
                           $ref: "#/components/schemas/User"
+
         "400":
-          description: Cantidad inválida (INVALID_MOCK_QUANTITY)
+          description: |
+            Cantidad inválida (INVALID_MOCK_QUANTITY).
+
+            Se rechazan valores fuera del rango de 1 a 100,
+            valores no enteros y formatos no permitidos.
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+              example:
+                status: error
+                message: La cantidad debe ser un número entero entre 1 y 100
+                code: INVALID_MOCK_QUANTITY
+
+        "404":
+          description: Endpoint no disponible en producción (ROUTE_NOT_FOUND)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              example:
+                status: error
+                message: Ruta no encontrada
+                code: ROUTE_NOT_FOUND
+
         "500":
           description: Error interno del servidor
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+              example:
+                status: error
+                message: Error interno del servidor
+                code: INTERNAL_SERVER_ERROR
 
   /api/mocks/drivers:
     get:
@@ -52,17 +88,29 @@ paths:
       description: >
         Genera usuarios mock con rol driver.
         No los guarda en MongoDB y no devuelve sus contraseñas.
+        Disponible únicamente en development y test.
+
       parameters:
         - name: qty
           in: query
           required: false
-          description: Cantidad de repartidores a generar (entre 1 y 100).
+          description: |
+            Cantidad de repartidores a generar (entre 1 y 100).
+
+            Si se omite, se utiliza 10.
+
+            Solo se acepta un valor formado por dígitos decimales
+            del 0 al 9, sin espacios ni signos.
+
+            No se admiten parámetros repetidos, arrays, objetos,
+            operadores NoSQL ni notación científica o hexadecimal.
           schema:
             type: integer
             minimum: 1
             maximum: 100
             default: 10
             example: 5
+
       responses:
         "200":
           description: Repartidores simulados generados correctamente
@@ -77,18 +125,43 @@ paths:
                         type: array
                         items:
                           $ref: "#/components/schemas/User"
+
         "400":
-          description: Cantidad inválida (INVALID_MOCK_QUANTITY)
+          description: |
+            Cantidad inválida (INVALID_MOCK_QUANTITY).
+
+            Se rechazan valores fuera del rango de 1 a 100,
+            valores no enteros y formatos no permitidos.
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+              example:
+                status: error
+                message: La cantidad debe ser un número entero entre 1 y 100
+                code: INVALID_MOCK_QUANTITY
+
+        "404":
+          description: Endpoint no disponible en producción (ROUTE_NOT_FOUND)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              example:
+                status: error
+                message: Ruta no encontrada
+                code: ROUTE_NOT_FOUND
+
         "500":
           description: Error interno del servidor
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+              example:
+                status: error
+                message: Error interno del servidor
+                code: INTERNAL_SERVER_ERROR
 
   /api/mocks/orders:
     get:
@@ -98,17 +171,29 @@ paths:
         Genera clientes y pedidos mock relacionados entre sí.
         No inserta datos en MongoDB.
         Las contraseñas de los clientes se excluyen de la respuesta.
+        Disponible únicamente en development y test.
+
       parameters:
         - name: qty
           in: query
           required: false
-          description: Cantidad de clientes y pedidos a generar (entre 1 y 100).
+          description: |
+            Cantidad de clientes y pedidos a generar (entre 1 y 100).
+
+            Si se omite, se utiliza 10.
+
+            Solo se acepta un valor formado por dígitos decimales
+            del 0 al 9, sin espacios ni signos.
+
+            No se admiten parámetros repetidos, arrays, objetos,
+            operadores NoSQL ni notación científica o hexadecimal.
           schema:
             type: integer
             minimum: 1
             maximum: 100
             default: 10
             example: 5
+
       responses:
         "200":
           description: Clientes y pedidos simulados generados correctamente
@@ -130,18 +215,43 @@ paths:
                             type: array
                             items:
                               $ref: "#/components/schemas/Order"
+
         "400":
-          description: Cantidad inválida (INVALID_MOCK_QUANTITY)
+          description: |
+            Cantidad inválida (INVALID_MOCK_QUANTITY).
+
+            Se rechazan valores fuera del rango de 1 a 100,
+            valores no enteros y formatos no permitidos.
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+              example:
+                status: error
+                message: La cantidad debe ser un número entero entre 1 y 100
+                code: INVALID_MOCK_QUANTITY
+
+        "404":
+          description: Endpoint no disponible en producción (ROUTE_NOT_FOUND)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              example:
+                status: error
+                message: Ruta no encontrada
+                code: ROUTE_NOT_FOUND
+
         "500":
           description: Error interno del servidor
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+              example:
+                status: error
+                message: Error interno del servidor
+                code: INTERNAL_SERVER_ERROR
 
   /api/mocks/deliveries:
     get:
@@ -151,17 +261,29 @@ paths:
         Genera clientes, repartidores, pedidos y entregas mock
         relacionados entre sí. No inserta datos en MongoDB.
         Las contraseñas se excluyen de la respuesta.
+        Disponible únicamente en development y test.
+
       parameters:
         - name: qty
           in: query
           required: false
-          description: Cantidad de registros por categoría (entre 1 y 100).
+          description: |
+            Cantidad de registros por categoría (entre 1 y 100).
+
+            Si se omite, se utiliza 10.
+
+            Solo se acepta un valor formado por dígitos decimales
+            del 0 al 9, sin espacios ni signos.
+
+            No se admiten parámetros repetidos, arrays, objetos,
+            operadores NoSQL ni notación científica o hexadecimal.
           schema:
             type: integer
             minimum: 1
             maximum: 100
             default: 10
             example: 5
+
       responses:
         "200":
           description: Datos simulados generados correctamente
@@ -191,31 +313,78 @@ paths:
                             type: array
                             items:
                               $ref: "#/components/schemas/Delivery"
+
         "400":
-          description: Cantidad inválida (INVALID_MOCK_QUANTITY)
+          description: |
+            Cantidad inválida (INVALID_MOCK_QUANTITY).
+
+            Se rechazan valores fuera del rango de 1 a 100,
+            valores no enteros y formatos no permitidos.
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+              example:
+                status: error
+                message: La cantidad debe ser un número entero entre 1 y 100
+                code: INVALID_MOCK_QUANTITY
+
+        "404":
+          description: Endpoint no disponible en producción (ROUTE_NOT_FOUND)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              example:
+                status: error
+                message: Ruta no encontrada
+                code: ROUTE_NOT_FOUND
+
         "500":
           description: Error interno del servidor
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+              example:
+                status: error
+                message: Error interno del servidor
+                code: INTERNAL_SERVER_ERROR
 
   /api/mocks/seed:
     post:
       tags: [Mocks]
       summary: Insertar datos simulados en MongoDB
-      description: >
+      description: |
         Inserta clientes, repartidores, pedidos y entregas
         relacionados mediante una transacción de MongoDB.
-        Las contraseñas se almacenan cifradas con bcrypt.
+
+        Las contraseñas se almacenan hasheadas con bcrypt.
+
         Este endpoint solamente puede ejecutarse en desarrollo
         (NODE_ENV=development).
+
+        En testing responde con SEED_FORBIDDEN.
+
+        En producción la ruta no está registrada.
+
         Para qty=10 se crean 10 clientes, 10 repartidores,
         10 pedidos y 10 entregas.
+
+        Utiliza la misma validación de cantidades que los
+        endpoints GET de mocks.
+
+        Si se omite qty, se utiliza 10.
+
+        Se aceptan números enteros y strings formados únicamente
+        por dígitos decimales, siempre que su valor esté entre
+        1 y 100.
+
+        No se aceptan valores null, booleanos, arrays ni objetos.
+
+        Los strings vacíos, con espacios, signos, decimales
+        o notaciones hexadecimal y científica se rechazan.
+
       requestBody:
         required: false
         content:
@@ -224,11 +393,16 @@ paths:
               type: object
               properties:
                 qty:
-                  type: integer
-                  minimum: 1
-                  maximum: 100
+                  description: Cantidad de registros por categoría (entre 1 y 100).
+                  oneOf:
+                    - type: integer
+                      minimum: 1
+                      maximum: 100
+                    - type: string
+                      pattern: "^0*([1-9][0-9]?|100)$"
                   default: 10
                   example: 5
+
       responses:
         "201":
           description: Datos simulados insertados correctamente
@@ -257,21 +431,54 @@ paths:
                           deliveries:
                             type: integer
                             example: 5
+
         "400":
-          description: Cantidad inválida (INVALID_MOCK_QUANTITY)
+          description: |
+            Cantidad inválida (INVALID_MOCK_QUANTITY).
+
+            Se rechazan valores fuera del rango de 1 a 100,
+            valores no enteros y formatos no permitidos.
+
+            También se rechazan tipos de datos incompatibles
+            con la validación de cantidades.
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+              example:
+                status: error
+                message: La cantidad debe ser un número entero entre 1 y 100
+                code: INVALID_MOCK_QUANTITY
+
         "403":
-          description: Seed prohibido fuera de desarrollo (SEED_FORBIDDEN)
+          description: Seed prohibido en testing (SEED_FORBIDDEN)
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+              example:
+                status: error
+                message: El seed solo está permitido en desarrollo
+                code: SEED_FORBIDDEN
+
+        "404":
+          description: Endpoint no disponible en producción (ROUTE_NOT_FOUND)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              example:
+                status: error
+                message: Ruta no encontrada
+                code: ROUTE_NOT_FOUND
+
         "500":
           description: Error interno del servidor o fallo durante la transacción
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+              example:
+                status: error
+                message: Error interno del servidor
+                code: INTERNAL_SERVER_ERROR

@@ -140,6 +140,10 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+              example:
+                status: error
+                message: Los datos proporcionados no son válidos
+                code: VALIDATION_ERROR
 
         "500":
           description: Error interno del servidor
@@ -147,17 +151,39 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+              example:
+                status: error
+                message: Error interno del servidor
+                code: INTERNAL_SERVER_ERROR
 
     post:
       tags: [Users]
       summary: Crear usuario
-      description: Crea un usuario con rol customer. La contraseña se cifra con bcrypt.
+      description: |
+        Crea un usuario con rol customer.
+
+        Los únicos campos permitidos son firstName, lastName,
+        email, password y role.
+
+        Si no se especifica el rol, se asigna customer por defecto.
+        No se permite registrar usuarios con otros roles.
+
+        Se rechazan campos desconocidos, propiedades internas,
+        documentos y operadores de MongoDB.
+
+        El email se normaliza eliminando espacios al principio
+        y al final y convirtiéndolo a minúsculas.
+
+        La contraseña se hashea con bcrypt y no se incluye
+        en la respuesta.
+
       requestBody:
         required: true
         content:
           application/json:
             schema:
               $ref: "#/components/schemas/UserCreate"
+
       responses:
         "201":
           description: Usuario creado correctamente
@@ -170,30 +196,64 @@ paths:
                     properties:
                       payload:
                         $ref: "#/components/schemas/User"
+
         "400":
-          description: Datos o contraseña inválidos
+          description: |
+            Datos o contraseña inválidos.
+
+            Se rechazan campos desconocidos, documentos,
+            propiedades internas y operadores de MongoDB
+            mediante el código VALIDATION_ERROR.
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+              examples:
+                validationError:
+                  summary: Datos inválidos o campos no autorizados
+                  value:
+                    status: error
+                    message: Los datos proporcionados no son válidos
+                    code: VALIDATION_ERROR
+                invalidPassword:
+                  summary: Contraseña vacía
+                  value:
+                    status: error
+                    message: La contraseña no puede estar vacía
+                    code: INVALID_PASSWORD
+
         "403":
           description: Rol no permitido (USER_ROLE_FORBIDDEN)
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+              example:
+                status: error
+                message: Solo se permite registrar usuarios con rol customer
+                code: USER_ROLE_FORBIDDEN
+
         "409":
           description: Email duplicado (EMAIL_ALREADY_EXISTS)
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+              example:
+                status: error
+                message: Este email ya se encuentra registrado
+                code: EMAIL_ALREADY_EXISTS
+
         "500":
           description: Error interno del servidor
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+              example:
+                status: error
+                message: Error interno del servidor
+                code: INTERNAL_SERVER_ERROR
 
   /api/users/{id}:
     parameters:
@@ -220,40 +280,70 @@ paths:
                     properties:
                       payload:
                         $ref: "#/components/schemas/User"
+
         "400":
           description: ID inválido (INVALID_ID)
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+              example:
+                status: error
+                message: El ID proporcionado no es válido
+                code: INVALID_ID
+
         "404":
           description: Usuario no encontrado (USER_NOT_FOUND)
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+              example:
+                status: error
+                message: Usuario no encontrado
+                code: USER_NOT_FOUND
+
         "500":
           description: Error interno del servidor
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+              example:
+                status: error
+                message: Error interno del servidor
+                code: INTERNAL_SERVER_ERROR
 
     put:
       tags: [Users]
       summary: Actualizar usuario
       description: |
-        Permite actualizar datos del usuario, pero no su rol
-        ni los documentos asociados.
+        Permite actualizar únicamente los campos firstName,
+        lastName, email y password.
+
+        No se permite modificar el rol, los documentos asociados
+        ni otros campos internos del usuario.
+
+        Se rechazan campos desconocidos y operadores de MongoDB
+        como $set, $push, $unset e $inc.
 
         Los documentos únicamente pueden cargarse mediante
         POST /api/users/{id}/documents.
+
+        Si se modifica el email, se normaliza eliminando espacios
+        al principio y al final y convirtiéndolo a minúsculas.
+
+        El nuevo email no puede pertenecer a otro usuario.
+
+        Si se modifica la contraseña, se hashea con bcrypt.
+
       requestBody:
         required: true
         content:
           application/json:
             schema:
               type: object
+              additionalProperties: false
               properties:
                 firstName:
                   type: string
@@ -270,6 +360,7 @@ paths:
                   format: password
                   writeOnly: true
                   example: nuevaPassword123
+
       responses:
         "200":
           description: Usuario actualizado correctamente
@@ -282,33 +373,81 @@ paths:
                     properties:
                       payload:
                         $ref: "#/components/schemas/User"
+
         "400":
           description: |
             ID, datos o contraseña inválidos.
-            También se rechaza la modificación directa de documentos
-            mediante el código VALIDATION_ERROR.
+
+            Se rechazan campos desconocidos, operadores de MongoDB
+            y modificaciones directas de documentos mediante
+            el código VALIDATION_ERROR.
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+              examples:
+                invalidId:
+                  summary: ID inválido
+                  value:
+                    status: error
+                    message: El ID proporcionado no es válido
+                    code: INVALID_ID
+                validationError:
+                  summary: Datos inválidos o campos no autorizados
+                  value:
+                    status: error
+                    message: Los datos proporcionados no son válidos
+                    code: VALIDATION_ERROR
+                invalidPassword:
+                  summary: Contraseña vacía
+                  value:
+                    status: error
+                    message: La contraseña no puede estar vacía
+                    code: INVALID_PASSWORD
+
         "403":
           description: Modificación de rol prohibida (USER_ROLE_UPDATE_FORBIDDEN)
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+              example:
+                status: error
+                message: No está permitido modificar el rol de un usuario
+                code: USER_ROLE_UPDATE_FORBIDDEN
+
         "404":
           description: Usuario no encontrado (USER_NOT_FOUND)
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+              example:
+                status: error
+                message: Usuario no encontrado
+                code: USER_NOT_FOUND
+
+        "409":
+          description: El email ya pertenece a otro usuario (EMAIL_ALREADY_EXISTS)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              example:
+                status: error
+                message: Este email ya se encuentra registrado
+                code: EMAIL_ALREADY_EXISTS
+
         "500":
           description: Error interno del servidor
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+              example:
+                status: error
+                message: Error interno del servidor
+                code: INTERNAL_SERVER_ERROR
 
     delete:
       tags: [Users]
@@ -326,24 +465,39 @@ paths:
                     properties:
                       payload:
                         $ref: "#/components/schemas/User"
+
         "400":
           description: ID inválido (INVALID_ID)
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+              example:
+                status: error
+                message: El ID proporcionado no es válido
+                code: INVALID_ID
+
         "404":
           description: Usuario no encontrado (USER_NOT_FOUND)
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+              example:
+                status: error
+                message: Usuario no encontrado
+                code: USER_NOT_FOUND
+
         "500":
           description: Error interno del servidor
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+              example:
+                status: error
+                message: Error interno del servidor
+                code: INTERNAL_SERVER_ERROR
 
   /api/users/{id}/documents:
     post:
@@ -376,6 +530,14 @@ paths:
 
         Esto permite mantener la portabilidad entre distintos
         sistemas operativos y entornos de ejecución.
+
+        Los documentos se agregan mediante actualizaciones
+        atómicas en MongoDB, utilizando el operador $push.
+
+        Esto evita sobrescribir documentos existentes cuando
+        se realizan varias cargas concurrentes.
+
+        Cada solicitud permite cargar un archivo.
 
         Si falla la operación después de recibir el archivo,
         se intenta eliminar automáticamente el archivo físico.
@@ -437,6 +599,37 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+              examples:
+                fileRequired:
+                  summary: Archivo no adjuntado
+                  value:
+                    status: error
+                    message: Es obligatorio adjuntar un archivo
+                    code: FILE_REQUIRED
+                invalidFileType:
+                  summary: Formato de archivo no permitido
+                  value:
+                    status: error
+                    message: Tipo de archivo no permitido. Solo se aceptan PDF, JPG, PNG y WebP
+                    code: INVALID_FILE_TYPE
+                invalidFileField:
+                  summary: Campo de archivo incorrecto
+                  value:
+                    status: error
+                    message: El campo utilizado para enviar el archivo no es válido
+                    code: INVALID_FILE_FIELD
+                invalidDocumentType:
+                  summary: Tipo de documento inválido
+                  value:
+                    status: error
+                    message: El tipo de documento proporcionado no es válido
+                    code: INVALID_DOCUMENT_TYPE
+                invalidId:
+                  summary: ID de usuario inválido
+                  value:
+                    status: error
+                    message: El ID proporcionado no es válido
+                    code: INVALID_ID
 
         "404":
           description: Usuario no encontrado (USER_NOT_FOUND)
@@ -444,6 +637,10 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+              example:
+                status: error
+                message: Usuario no encontrado
+                code: USER_NOT_FOUND
 
         "413":
           description: Archivo demasiado grande (FILE_TOO_LARGE)
@@ -451,6 +648,10 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+              example:
+                status: error
+                message: El archivo supera el tamaño máximo permitido de 5 MB
+                code: FILE_TOO_LARGE
 
         "500":
           description: Error interno o fallo al guardar el archivo (FILE_UPLOAD_ERROR)
@@ -458,3 +659,16 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+              examples:
+                internalServerError:
+                  summary: Error interno del servidor
+                  value:
+                    status: error
+                    message: Error interno del servidor
+                    code: INTERNAL_SERVER_ERROR
+                fileUploadError:
+                  summary: Error al guardar el archivo
+                  value:
+                    status: error
+                    message: Ocurrió un error al guardar el archivo
+                    code: FILE_UPLOAD_ERROR
