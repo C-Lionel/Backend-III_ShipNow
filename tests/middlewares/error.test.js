@@ -2,6 +2,8 @@ import { expect } from "chai";
 import request from "supertest";
 import express from "express";
 
+import app from "../../src/app.js";
+
 import errorMiddleware from "../../src/middlewares/error.middleware.js";
 
 import AppError from "../../src/utils/errors.js";
@@ -240,6 +242,142 @@ describe("Error Middleware", () => {
       expect(logMessage).to.not.include(
         "valor-confidencial-de-prueba"
       );
+    });
+  });
+
+  // Tests de límites del cuerpo de las solicitudes HTTP.
+
+  // TEST 8
+  it("debería rechazar solicitudes JSON superiores a 100 kB", async () => {
+    const payload = {
+      firstName: "A".repeat(110000)
+    };
+
+    await captureLogs(async ({ warnings, errors }) => {
+      const response = await request(app)
+        .post("/api/users")
+        .set("Content-Type", "application/json")
+        .send(payload);
+
+      expect(response.status).to.equal(413);
+
+      expect(response.body).to.deep.equal({
+        status: "error",
+        code: "PAYLOAD_TOO_LARGE",
+        message: ErrorDictionary.PAYLOAD_TOO_LARGE.message
+      });
+
+      expect(warnings).to.have.lengthOf(1);
+      expect(errors).to.have.lengthOf(0);
+
+      expect(warnings[0][0]).to.include(
+        "PAYLOAD_TOO_LARGE"
+      );
+
+      // El contenido excesivo no debe incluirse en los logs.
+      expect(warnings[0][0]).to.not.include(
+        payload.firstName
+      );
+    });
+  });
+
+  // TEST 9
+  it("debería rechazar solicitudes URL encoded superiores a 100 kB", async () => {
+    const payload = new URLSearchParams({
+      firstName: "A".repeat(110000)
+    }).toString();
+
+    const response = await request(app)
+      .post("/api/users")
+      .set("Content-Type", "application/x-www-form-urlencoded")
+      .send(payload);
+
+    expect(response.status).to.equal(413);
+
+    expect(response.body).to.deep.equal({
+      status: "error",
+      code: "PAYLOAD_TOO_LARGE",
+      message: ErrorDictionary.PAYLOAD_TOO_LARGE.message
+    });
+  });
+
+  // TEST 10
+  it("debería permitir el procesamiento de un body JSON de exactamente 100 kB", async () => {
+    const maxBodySize = 100 * 1024;
+
+    const basePayloadSize = Buffer.byteLength(
+      JSON.stringify({ unknownField: "" }),
+      "utf8"
+    );
+
+    const payload = JSON.stringify({
+      unknownField: "A".repeat(maxBodySize - basePayloadSize)
+    });
+
+    expect(Buffer.byteLength(payload, "utf8")).to.equal(
+      maxBodySize
+    );
+
+    const response = await request(app)
+      .post("/api/users")
+      .set("Content-Type", "application/json")
+      .send(payload);
+
+    // El body supera el procesamiento de Express, pero
+    // el servicio rechaza el campo no autorizado.
+    expect(response.status).to.equal(400);
+
+    expect(response.body).to.deep.equal({
+      status: "error",
+      code: "VALIDATION_ERROR",
+      message: ErrorDictionary.VALIDATION_ERROR.message
+    });
+  });
+
+  // TEST 11
+  it("debería rechazar un body JSON que supere el límite por un byte", async () => {
+    const maxBodySize = 100 * 1024;
+
+    const basePayloadSize = Buffer.byteLength(
+      JSON.stringify({ unknownField: "" }),
+      "utf8"
+    );
+
+    const payload = JSON.stringify({
+      unknownField: "A".repeat(maxBodySize - basePayloadSize + 1)
+    });
+
+    expect(Buffer.byteLength(payload, "utf8")).to.equal(
+      maxBodySize + 1
+    );
+
+    const response = await request(app)
+      .post("/api/users")
+      .set("Content-Type", "application/json")
+      .send(payload);
+
+    expect(response.status).to.equal(413);
+
+    expect(response.body).to.deep.equal({
+      status: "error",
+      code: "PAYLOAD_TOO_LARGE",
+      message: ErrorDictionary.PAYLOAD_TOO_LARGE.message
+    });
+  });
+
+  // TEST 12
+  it("debería devolver un error 400 cuando el cuerpo JSON es inválido", async () => {
+    const response = await request(app)
+      .post("/api/users")
+      .set("Content-Type", "application/json")
+      .send('{"firstName":');
+
+    expect(response.status).to.equal(400);
+
+    expect(response.body).to.deep.equal({
+      status: "error",
+      code: "INVALID_JSON",
+      message: ErrorDictionary.INVALID_JSON.message
     });
   });
 

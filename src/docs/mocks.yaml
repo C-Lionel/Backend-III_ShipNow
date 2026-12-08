@@ -364,7 +364,8 @@ paths:
         Este endpoint solamente puede ejecutarse en desarrollo
         (NODE_ENV=development).
 
-        En testing responde con SEED_FORBIDDEN.
+        En testing responde con SEED_FORBIDDEN cuando la solicitud
+        supera correctamente el procesamiento del body.
 
         En producción la ruta no está registrada.
 
@@ -384,6 +385,13 @@ paths:
 
         Los strings vacíos, con espacios, signos, decimales
         o notaciones hexadecimal y científica se rechazan.
+
+        El tamaño máximo permitido para el cuerpo de las solicitudes
+        JSON y URL encoded es de 100 kB (102.400 bytes).
+
+        Si se supera este límite, la solicitud se rechaza antes
+        de ejecutar la lógica de negocio y se devuelve HTTP 413
+        con el código PAYLOAD_TOO_LARGE.
 
       requestBody:
         required: false
@@ -471,6 +479,17 @@ paths:
                 status: error
                 message: Ruta no encontrada
                 code: ROUTE_NOT_FOUND
+
+        "413":
+          description: El cuerpo de la solicitud supera los 100 kB (PAYLOAD_TOO_LARGE)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              example:
+                status: error
+                message: El cuerpo de la solicitud supera el tamaño máximo permitido de 100 kB
+                code: PAYLOAD_TOO_LARGE
 
         "500":
           description: Error interno del servidor o fallo durante la transacción

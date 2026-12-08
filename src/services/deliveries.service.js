@@ -96,6 +96,29 @@ class DeliveriesService {
     return delivery;
   }
 
+  // Consultar el seguimiento de una entrega.
+  async getTracking(id) {
+    const delivery = await this.findById(id);
+
+    return {
+      deliveryId: delivery._id,
+      orderId: delivery.order?._id ?? null,
+      status: delivery.status,
+      priority: delivery.priority,
+      driver: delivery.driver
+        ? {
+            _id: delivery.driver._id,
+            firstName: delivery.driver.firstName,
+            lastName: delivery.driver.lastName
+          }
+        : null,
+      assignedAt: delivery.assignedAt ?? null,
+      deliveredAt: delivery.deliveredAt ?? null,
+      createdAt: delivery.createdAt,
+      updatedAt: delivery.updatedAt
+    };
+  }
+
   async create(deliveryData) {
     if (
       !deliveryData ||
@@ -234,6 +257,19 @@ class DeliveriesService {
       if (!driver || driver.role !== USER_ROLES.DRIVER) {
         throw new AppError(ErrorDictionary.INVALID_DRIVER);
       }
+
+      // Registrar la primera asignación de un repartidor.
+      if (!delivery.assignedAt) {
+        dataToUpdate.assignedAt = new Date();
+      }
+    }
+
+    // Registrar automáticamente la fecha de entrega.
+    if (
+      dataToUpdate.status === DELIVERY_STATUS.DELIVERED &&
+      !delivery.deliveredAt
+    ) {
+      dataToUpdate.deliveredAt = new Date();
     }
 
     const updatedDelivery = await deliveriesRepository.update(

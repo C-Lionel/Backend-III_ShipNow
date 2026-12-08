@@ -1602,4 +1602,216 @@ describe("Deliveries API", () => {
     expect(savedDelivery.proofs).to.be.an("array").that.is.empty;
   });
 
+    // Tests de seguimiento de entregas.
+
+  // TEST 49
+  it("debería obtener el tracking de una entrega con repartidor", async () => {
+    const created = await createDelivery({
+      order: order._id,
+      driver: driver._id,
+      priority: DELIVERY_PRIORITY.HIGH
+    });
+
+    expect(created.status).to.equal(201);
+
+    const deliveryId = created.body.payload._id;
+
+    const response = await request(app)
+      .get(`/api/deliveries/${deliveryId}/tracking`);
+
+    expect(response.status).to.equal(200);
+    expect(response.body.status).to.equal("success");
+
+    const tracking = response.body.payload;
+
+    expect(tracking).to.deep.equal({
+      deliveryId,
+      orderId: order._id.toString(),
+      status: DELIVERY_STATUS.ASSIGNED,
+      priority: DELIVERY_PRIORITY.HIGH,
+      driver: {
+        _id: driver._id.toString(),
+        firstName: driver.firstName,
+        lastName: driver.lastName
+      },
+      assignedAt: created.body.payload.assignedAt,
+      deliveredAt: null,
+      createdAt: created.body.payload.createdAt,
+      updatedAt: created.body.payload.updatedAt
+    });
+
+    expect(tracking.assignedAt).to.be.a("string");
+    expect(tracking.createdAt).to.be.a("string");
+    expect(tracking.updatedAt).to.be.a("string");
+  });
+
+  // TEST 50
+  it("debería obtener el tracking de una entrega sin repartidor", async () => {
+    const created = await createDelivery();
+
+    expect(created.status).to.equal(201);
+
+    const deliveryId = created.body.payload._id;
+
+    const response = await request(app)
+      .get(`/api/deliveries/${deliveryId}/tracking`);
+
+    expect(response.status).to.equal(200);
+    expect(response.body.status).to.equal("success");
+
+    const tracking = response.body.payload;
+
+    expect(tracking.deliveryId).to.equal(deliveryId);
+    expect(tracking.orderId).to.equal(order._id.toString());
+    expect(tracking.status).to.equal(DELIVERY_STATUS.PENDING);
+    expect(tracking.driver).to.be.null;
+    expect(tracking.assignedAt).to.be.null;
+    expect(tracking.deliveredAt).to.be.null;
+  });
+
+  // TEST 51
+  it("debería reflejar los cambios de estado y registrar las fechas en el tracking", async () => {
+    const created = await createDelivery();
+
+    expect(created.status).to.equal(201);
+
+    const deliveryId = created.body.payload._id;
+    const deliveryUrl = `/api/deliveries/${deliveryId}`;
+    const trackingUrl = `${deliveryUrl}/tracking`;
+
+    const assigned = await request(app)
+      .put(deliveryUrl)
+      .send({
+        driver: driver._id,
+        status: DELIVERY_STATUS.ASSIGNED
+      });
+
+    expect(assigned.status).to.equal(200);
+
+    const assignedTracking = await request(app).get(trackingUrl);
+
+    expect(assignedTracking.status).to.equal(200);
+    expect(assignedTracking.body.payload.status).to.equal(
+      DELIVERY_STATUS.ASSIGNED
+    );
+    expect(assignedTracking.body.payload.driver._id).to.equal(
+      driver._id.toString()
+    );
+
+    const assignedAt = assignedTracking.body.payload.assignedAt;
+
+    expect(assignedAt).to.be.a("string");
+    expect(Number.isFinite(Date.parse(assignedAt))).to.be.true;
+    expect(assignedTracking.body.payload.deliveredAt).to.be.null;
+
+    const inTransit = await request(app)
+      .put(deliveryUrl)
+      .send({ status: DELIVERY_STATUS.IN_TRANSIT });
+
+    expect(inTransit.status).to.equal(200);
+
+    const transitTracking = await request(app).get(trackingUrl);
+
+    expect(transitTracking.status).to.equal(200);
+    expect(transitTracking.body.payload.status).to.equal(
+      DELIVERY_STATUS.IN_TRANSIT
+    );
+    expect(transitTracking.body.payload.assignedAt).to.equal(assignedAt);
+    expect(transitTracking.body.payload.deliveredAt).to.be.null;
+
+    const delivered = await request(app)
+      .put(deliveryUrl)
+      .send({ status: DELIVERY_STATUS.DELIVERED });
+
+    expect(delivered.status).to.equal(200);
+
+    const deliveredTracking = await request(app).get(trackingUrl);
+
+    expect(deliveredTracking.status).to.equal(200);
+    expect(deliveredTracking.body.payload.status).to.equal(
+      DELIVERY_STATUS.DELIVERED
+    );
+    expect(deliveredTracking.body.payload.assignedAt).to.equal(assignedAt);
+
+    const deliveredAt = deliveredTracking.body.payload.deliveredAt;
+
+    expect(deliveredAt).to.be.a("string");
+    expect(Number.isFinite(Date.parse(deliveredAt))).to.be.true;
+    expect(Date.parse(deliveredAt)).to.be.at.least(Date.parse(assignedAt));
+
+    const savedDelivery = await Delivery.findById(deliveryId);
+
+    expect(savedDelivery.assignedAt.toISOString()).to.equal(assignedAt);
+    expect(savedDelivery.deliveredAt.toISOString()).to.equal(deliveredAt);
+  });
+
+  // TEST 52
+  it("debería conservar las fechas de asignación y entrega al actualizar nuevamente", async () => {
+    const created = await createDelivery({
+      order: order._id,
+      driver: driver._id
+    });
+
+    expect(created.status).to.equal(201);
+
+    const deliveryId = created.body.payload._id;
+    const deliveryUrl = `/api/deliveries/${deliveryId}`;
+    const trackingUrl = `${deliveryUrl}/tracking`;
+
+    const delivered = await request(app)
+      .put(deliveryUrl)
+      .send({ status: DELIVERY_STATUS.DELIVERED });
+
+    expect(delivered.status).to.equal(200);
+
+    const before = await request(app).get(trackingUrl);
+
+    expect(before.status).to.equal(200);
+    expect(before.body.payload.assignedAt).to.be.a("string");
+    expect(before.body.payload.deliveredAt).to.be.a("string");
+
+    const updated = await request(app)
+      .put(deliveryUrl)
+      .send({
+        driver: driver._id,
+        status: DELIVERY_STATUS.DELIVERED,
+        priority: DELIVERY_PRIORITY.HIGH
+      });
+
+    expect(updated.status).to.equal(200);
+
+    const after = await request(app).get(trackingUrl);
+
+    expect(after.status).to.equal(200);
+    expect(after.body.payload.priority).to.equal(DELIVERY_PRIORITY.HIGH);
+    expect(after.body.payload.assignedAt).to.equal(
+      before.body.payload.assignedAt
+    );
+    expect(after.body.payload.deliveredAt).to.equal(
+      before.body.payload.deliveredAt
+    );
+  });
+
+  // TEST 53
+  it("debería rechazar el tracking con un ID de entrega inválido", async () => {
+    const response = await request(app)
+      .get("/api/deliveries/id-invalido/tracking");
+
+    expect(response.status).to.equal(400);
+    expect(response.body.status).to.equal("error");
+    expect(response.body.code).to.equal("INVALID_DELIVERY_ID");
+  });
+
+  // TEST 54
+  it("debería devolver 404 al consultar el tracking de una entrega inexistente", async () => {
+    const fakeDeliveryId = new mongoose.Types.ObjectId();
+
+    const response = await request(app)
+      .get(`/api/deliveries/${fakeDeliveryId}/tracking`);
+
+    expect(response.status).to.equal(404);
+    expect(response.body.status).to.equal("error");
+    expect(response.body.code).to.equal("DELIVERY_NOT_FOUND");
+  });
+  
 });

@@ -244,6 +244,13 @@ paths:
         Se rechazan campos desconocidos, propiedades internas
         y operadores de MongoDB mediante VALIDATION_ERROR.
 
+        El tamaño máximo permitido para el cuerpo de las solicitudes
+        JSON y URL encoded es de 100 kB (102.400 bytes).
+
+        Si se supera este límite, la solicitud se rechaza antes
+        de ejecutar la lógica de negocio y se devuelve HTTP 413
+        con el código PAYLOAD_TOO_LARGE.
+
       requestBody:
         required: true
         content:
@@ -346,6 +353,17 @@ paths:
                     status: error
                     message: El pedido debe tener al menos un item
                     code: ORDER_ITEMS_REQUIRED
+
+        "413":
+          description: El cuerpo de la solicitud supera los 100 kB (PAYLOAD_TOO_LARGE)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              example:
+                status: error
+                message: El cuerpo de la solicitud supera el tamaño máximo permitido de 100 kB
+                code: PAYLOAD_TOO_LARGE
 
         "500":
           description: Error interno del servidor
@@ -461,6 +479,13 @@ paths:
         Las actualizaciones permitidas conservan los demás
         datos y relaciones del pedido.
 
+        El tamaño máximo permitido para el cuerpo de las solicitudes
+        JSON y URL encoded es de 100 kB (102.400 bytes).
+
+        Si se supera este límite, la solicitud se rechaza antes
+        de ejecutar la lógica de negocio y se devuelve HTTP 413
+        con el código PAYLOAD_TOO_LARGE.
+
       requestBody:
         required: true
         content:
@@ -546,6 +571,17 @@ paths:
                 status: error
                 message: Pedido no encontrado
                 code: ORDER_NOT_FOUND
+
+        "413":
+          description: El cuerpo de la solicitud supera los 100 kB (PAYLOAD_TOO_LARGE)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              example:
+                status: error
+                message: El cuerpo de la solicitud supera el tamaño máximo permitido de 100 kB
+                code: PAYLOAD_TOO_LARGE
 
         "500":
           description: Error interno del servidor

@@ -1,5 +1,6 @@
 import express from "express";
 import cors from "cors";
+import mongoose from "mongoose";
 
 import usersRouter from "./routes/users.js";
 import ordersRouter from "./routes/orders.js";
@@ -20,11 +21,21 @@ import swaggerSpecs from "./config/swagger.config.js";
 const app = express();
 
 app.use(cors());
-app.use(express.json());
-app.use(express.urlencoded({ extended: true }));
 
-// Swagger
-app.use("/api/docs", swaggerUi.serve, swaggerUi.setup(swaggerSpecs));
+// Límites del cuerpo de las solicitudes HTTP.
+app.use(express.json({
+  limit: "100kb"
+}));
+
+app.use(express.urlencoded({
+  extended: true,
+  limit: "100kb"
+}));
+
+// Swagger según la configuración del entorno.
+if (config.swaggerEnabled) {
+  app.use("/api/docs", swaggerUi.serve, swaggerUi.setup(swaggerSpecs));
+}
 
 // Rutas principales de la API
 app.use("/api/users", usersRouter);
@@ -38,11 +49,24 @@ if (["development", "test"].includes(config.nodeEnv)) {
 
 // Health check
 app.get("/api/health", (req, res) => {
-  res.status(200).json({
-    status: "ok",
+  const databaseStates = {
+    0: "disconnected",
+    1: "connected",
+    2: "connecting",
+    3: "disconnecting"
+  };
+
+  const databaseState = mongoose.connection.readyState;
+  const isDatabaseConnected = databaseState === 1;
+
+  res.status(isDatabaseConnected ? 200 : 503).json({
+    status: isDatabaseConnected ? "ok" : "error",
     environment: config.nodeEnv,
     uptime: Math.floor(process.uptime()),
-    timestamp: new Date().toISOString()
+    timestamp: new Date().toISOString(),
+    database: {
+      status: databaseStates[databaseState] ?? "unknown"
+    }
   });
 });
 

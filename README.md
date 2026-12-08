@@ -6,7 +6,26 @@ El proyecto representa un sistema de gestión logística que permite administrar
 
 La aplicación utiliza una arquitectura por capas para separar las responsabilidades de acceso HTTP, lógica de negocio y persistencia de datos.
 
-El proyecto incorpora manejo centralizado de errores, logging, documentación interactiva, testing automatizado, carga de archivos, optimización de consultas y ejecución mediante Docker.
+El proyecto incorpora manejo centralizado de errores, logging, documentación interactiva, testing automatizado, carga de archivos, optimización de consultas, seguimiento de envíos y ejecución mediante Docker Compose.
+
+## Inicio rápido con Docker Compose
+
+La forma recomendada de evaluar el proyecto es utilizar Docker Compose. No requiere instalar Node.js en el equipo anfitrión ni disponer de una cuenta de MongoDB Atlas.
+
+```bash
+git clone https://github.com/C-Lionel/Backend-III_ShipNow.git
+cd Backend-III_ShipNow
+docker compose up -d --build
+docker compose ps
+```
+
+Con ambos servicios saludables:
+
+- Swagger: http://localhost:8080/api/docs
+- Health Check: http://localhost:8080/api/health
+- Usuarios: http://localhost:8080/api/users
+
+La base de datos de Compose comienza vacía cuando se utiliza un volumen nuevo. Para detener el entorno sin perder sus datos, ejecutar `docker compose down` (sin `-v`). La ejecución de tests requiere Node.js y las dependencias de desarrollo, como se explica más adelante.
 
 ## Estado actual del proyecto
 
@@ -21,21 +40,29 @@ El proyecto incorpora manejo centralizado de errores, logging, documentación in
 | Manejo centralizado de errores | Implementado |
 | Logging con Winston | Implementado |
 | Documentación Swagger | Implementada |
-| Testing automatizado | 206 pruebas aprobadas |
+| Testing automatizado | 232 pruebas previstas en la suite final; última ejecución de cierre pendiente de confirmación |
 | Carga de archivos con Multer | Implementada |
 | Paginación y filtros | Implementados |
 | Optimización de consultas | Implementada |
 | Índices de MongoDB | Implementados |
 | Configuración por entornos | Implementada |
 | Health Check | Implementado |
-| Docker | Implementado y verificado |
+| Tracking de envíos | Implementado |
+| Límites HTTP y manejo de HTTP 413 | Implementados |
+| Swagger configurable por entorno | Implementado |
+| Dockerfile multi-stage | Implementado y verificado |
+| Docker Compose | Implementado y verificado |
+| Healthchecks de API y MongoDB | Verificados |
+| Volúmenes persistentes | Configurados; persistencia de MongoDB verificada |
+| Colección Postman | Disponible en el repositorio |
 
-**Entrega actual:** Pre-entrega Módulo 8 — Performance, escalabilidad y Docker.
+**Entrega actual:** Proyecto final — Backend III.
 
 ---
 
 ## Índice
 
+- [Inicio rápido con Docker Compose](#inicio-rápido-con-docker-compose)
 - [Módulos desarrollados](#módulos-desarrollados)
 - [Tecnologías](#tecnologías)
 - [Arquitectura](#arquitectura)
@@ -46,11 +73,13 @@ El proyecto incorpora manejo centralizado de errores, logging, documentación in
 - [Ejecución](#ejecución)
 - [Health Check](#health-check)
 - [Endpoints](#endpoints)
+- [Tracking de envíos](#tracking-de-envíos)
 - [Constantes del dominio](#constantes-del-dominio)
 - [Mocks y Seed](#mocks-y-seed)
 - [Manejo centralizado de errores](#manejo-centralizado-de-errores)
 - [Logging y monitoreo](#logging-y-monitoreo)
 - [Documentación Swagger](#documentación-swagger)
+- [Colección Postman](#colección-postman)
 - [Testing automatizado](#testing-automatizado)
 - [Carga de archivos con Multer](#carga-de-archivos-con-multer)
 - [Performance y escalabilidad](#performance-y-escalabilidad)
@@ -154,6 +183,18 @@ El proyecto incorpora manejo centralizado de errores, logging, documentación in
 - Revisión de dependencias mediante npm audit y de imágenes mediante Docker Scout.
 - Actualización de dependencias y migración a Debian 13 Trixie Slim.
 
+### Integración final
+
+- Health Check con estado de conexión de Mongoose y respuesta HTTP 503 ante desconexión.
+- Límites explícitos de 100 kB para JSON y URL encoded, con error HTTP 413 normalizado.
+- Control de disponibilidad de Swagger mediante `SWAGGER_ENABLED`.
+- Healthcheck automático de Docker.
+- Endpoint de seguimiento de entregas y registro automático de fechas.
+- Enlaces activos `error.log` y `combined.log` con rotación diaria.
+- Dockerfile multi-stage y Docker Compose con MongoDB 8.0.
+- Arranque condicionado al estado saludable de MongoDB y tres volúmenes persistentes.
+- Colección Postman y ampliación de la suite automatizada.
+
 ---
 
 ## Tecnologías
@@ -185,6 +226,7 @@ El proyecto incorpora manejo centralizado de errores, logging, documentación in
 - swagger-ui-express
 - YAML
 - OpenAPI 3.0.0
+- Postman (colección de solicitudes)
 
 ### Testing
 
@@ -204,6 +246,8 @@ El proyecto incorpora manejo centralizado de errores, logging, documentación in
 
 - Docker
 - Docker Desktop
+- Docker Compose
+- MongoDB 8.0 (servicio de Compose)
 - Docker Scout (análisis de seguridad)
 - Imagen oficial de Node.js 24 LTS
 - Debian 13 Trixie Slim
@@ -283,6 +327,7 @@ Entre sus responsabilidades se encuentran:
 - Validar documentos y comprobantes.
 - Persistir metadatos de archivos.
 - Proteger propiedades internas.
+- Construir la respuesta de seguimiento de entregas y administrar fechas de asignación y entrega.
 - Intentar eliminar archivos físicos cuando falla una operación de carga.
 
 ### Repositories
@@ -373,7 +418,7 @@ Backend-III_ShipNow/
 │   │   ├── errors.js
 │   │   ├── errorDictionary.js
 │   │   ├── logger.js
-│   │   └── Validaciones reutilizables
+│   │   └── pagination.js
 │   ├── app.js
 │   └── server.js
 ├── tests/
@@ -384,7 +429,11 @@ Backend-III_ShipNow/
 │   ├── mocks/
 │   ├── logger/
 │   ├── swagger/
-│   └── middlewares/
+│   ├── middlewares/
+│   ├── health/
+│   └── utils/
+├── postman/
+│   └── ShipNow.postman_collection.json
 ├── uploads/
 │   ├── temp/
 │   ├── user-documents/
@@ -396,6 +445,7 @@ Backend-III_ShipNow/
 ├── .gitignore
 ├── .dockerignore
 ├── Dockerfile
+├── docker-compose.yml
 ├── package.json
 ├── package-lock.json
 └── README.md
@@ -435,8 +485,10 @@ No se requiere una cuenta de MongoDB Atlas para ejecutar los tests.
 
 - Docker Engine o Docker Desktop.
 - Motor de Docker iniciado.
-- Acceso a una instancia de MongoDB.
-- Archivo `.env` configurado externamente.
+- Docker Compose v2 para levantar la API y MongoDB conjuntamente.
+- Acceso a Internet para descargar las imágenes durante la primera construcción.
+
+La ejecución mediante Compose no necesita `.env` ni MongoDB Atlas. El modo alternativo de contenedor independiente sí requiere una instancia de MongoDB accesible y configuración externa.
 
 En Windows se puede utilizar Docker Desktop con WSL 2.
 
@@ -495,6 +547,7 @@ PORT=8080
 MONGODB_URI=mongodb+srv://usuario:password@cluster.mongodb.net/shipnow
 NODE_ENV=development
 LOG_LEVEL=debug
+SWAGGER_ENABLED=true
 ```
 
 La URI anterior es únicamente un ejemplo.
@@ -523,6 +576,7 @@ Este archivo administra y valida las variables necesarias antes de iniciar la ap
 | `MONGODB_URI` | URI de conexión a MongoDB | URI de MongoDB Atlas |
 | `NODE_ENV` | Entorno de ejecución | `development` |
 | `LOG_LEVEL` | Nivel de logging | `debug` |
+| `SWAGGER_ENABLED` | Habilita o deshabilita Swagger UI | `true` (predeterminado) |
 
 ### Validaciones
 
@@ -534,6 +588,7 @@ La configuración verifica:
 - Que el puerto se encuentre entre 1 y 65535.
 - Que el entorno sea reconocido.
 - Que el nivel de logging sea válido.
+- Que `SWAGGER_ENABLED`, cuando se proporciona, sea `true` o `false`.
 
 Los entornos admitidos son:
 
@@ -565,6 +620,7 @@ PORT=8080
 MONGODB_URI=URI_DE_MONGODB
 NODE_ENV=development
 LOG_LEVEL=debug
+SWAGGER_ENABLED=true
 ```
 
 Características:
@@ -572,7 +628,7 @@ Características:
 - Desarrollo local.
 - Logs de consola.
 - Archivos de logs.
-- Swagger completo.
+- Swagger completo cuando está habilitado.
 - Generación de mocks.
 - Seed habilitado.
 - Endpoint de prueba de logging.
@@ -609,6 +665,7 @@ PORT=8080
 MONGODB_URI=URI_DE_MONGODB
 NODE_ENV=production
 LOG_LEVEL=info
+SWAGGER_ENABLED=true
 ```
 
 Características:
@@ -617,7 +674,7 @@ Características:
 - Logs almacenados en archivos.
 - Sin transporte de consola.
 - Endpoints internos deshabilitados.
-- Swagger sin las categorías Mocks y Logger.
+- Swagger sin las categorías Mocks y Logger cuando está habilitado.
 - Configuración compatible con Docker.
 
 ### Niveles predeterminados de logging
@@ -640,7 +697,8 @@ En testing, Winston permanece silenciado.
 | Pedidos | Sí | Sí | Sí |
 | Entregas | Sí | Sí | Sí |
 | Health Check | Sí | Sí | Sí |
-| Swagger | Sí | Sí | Sí |
+| Swagger | Configurable | Configurable | Configurable |
+| Tracking | Sí | Sí | Sí |
 | GET de mocks | Sí | Sí | No |
 | Seed | Sí | No | No |
 | Logger test | Sí | Sí | No |
@@ -652,6 +710,8 @@ En producción, los endpoints internos no se registran en la aplicación Express
 Por lo tanto, acceder a ellos genera HTTP `404` con código `ROUTE_NOT_FOUND`.
 
 Esta restricción es efectiva en la API y no consiste únicamente en ocultar los endpoints de Swagger.
+
+`SWAGGER_ENABLED` es opcional, tiene valor predeterminado `true` y se valida estrictamente. Con `false` no se monta Swagger UI; sus rutas devuelven HTTP 404. Esta opción no constituye autenticación ni control de acceso a los endpoints de negocio.
 
 ---
 
@@ -680,6 +740,7 @@ Configurar el archivo `.env` con:
 ```env
 NODE_ENV=production
 LOG_LEVEL=info
+SWAGGER_ENABLED=true
 ```
 
 Ejecutar:
@@ -687,6 +748,15 @@ Ejecutar:
 ```bash
 npm start
 ```
+
+### Ejecución con Docker Compose
+
+```bash
+docker compose up -d --build
+docker compose ps
+```
+
+Compose configura la API en producción y utiliza MongoDB en su red interna. No es necesario copiar `.env.example` para este modo. Detener el servidor local u otro contenedor que ocupe el puerto 8080 antes de iniciar los servicios.
 
 ### URLs principales
 
@@ -709,20 +779,39 @@ Si la inicialización falla, se registra el error correspondiente.
 
 ## Health Check
 
-La API incorpora un endpoint para verificar que la aplicación se encuentra disponible.
+Disponible en todos los entornos:
 
 ```http
 GET /api/health
 ```
 
-Ejemplo de respuesta:
+El endpoint informa la disponibilidad HTTP y el estado de conexión de Mongoose mediante `mongoose.connection.readyState`.
+
+### Respuesta saludable — HTTP 200
 
 ```json
 {
   "status": "ok",
   "environment": "production",
   "uptime": 142,
-  "timestamp": "2026-12-03T12:14:34.487Z"
+  "timestamp": "2026-12-08T17:00:00.000Z",
+  "database": {
+    "status": "connected"
+  }
+}
+```
+
+### Respuesta no saludable — HTTP 503
+
+```json
+{
+  "status": "error",
+  "environment": "production",
+  "uptime": 142,
+  "timestamp": "2026-12-08T17:00:00.000Z",
+  "database": {
+    "status": "disconnected"
+  }
 }
 ```
 
@@ -730,35 +819,21 @@ Ejemplo de respuesta:
 
 | Campo | Descripción |
 |---|---|
-| `status` | Estado general de la aplicación |
-| `environment` | Entorno de ejecución |
-| `uptime` | Tiempo de ejecución del proceso en segundos |
-| `timestamp` | Fecha y hora actual en formato ISO |
+| `status` | `ok` cuando Mongoose está conectado; `error` en otro caso |
+| `environment` | Entorno activo |
+| `uptime` | Segundos de ejecución del proceso |
+| `timestamp` | Fecha y hora ISO |
+| `database.status` | Estado de conexión de Mongoose |
 
-El endpoint está disponible en todos los entornos.
+Estados contemplados: `disconnected` (0), `connected` (1), `connecting` (2), `disconnecting` (3) y `unknown` para otros valores.
 
-Puede utilizarse para:
-
-- Verificar que el servidor responde.
-- Identificar el entorno activo.
-- Comprobar la ejecución dentro de Docker.
-- Facilitar futuras integraciones con herramientas de monitoreo.
-
-Prueba mediante cURL:
+El servidor inicia después de establecer la conexión inicial con MongoDB. Si pierde la conexión y Mongoose informa un estado distinto de conectado, el endpoint devuelve 503. No ejecuta un ping independiente a MongoDB en cada solicitud; informa el estado conocido por Mongoose. El tiempo de detección de una pérdida de conexión depende del controlador.
 
 ```bash
 curl -i http://localhost:8080/api/health
 ```
 
-Resultado esperado:
-
-```text
-HTTP 200
-```
-
-El Health Check comprueba la disponibilidad del proceso HTTP.
-
-No realiza una consulta independiente a MongoDB en cada solicitud, por lo que no sustituye una comprobación específica del estado actual de la base de datos.
+Docker consulta este endpoint automáticamente. Una respuesta 200 representa éxito; otra respuesta o un fallo de conexión representa un fallo del healthcheck.
 
 ---
 
@@ -901,6 +976,7 @@ GET /api/orders?status=created&priority=normal&page=1&limit=5
 | GET | `/api/deliveries` | Listar entregas con filtros y paginación |
 | POST | `/api/deliveries` | Crear una entrega |
 | GET | `/api/deliveries/:id` | Obtener una entrega por ID |
+| GET | `/api/deliveries/:id/tracking` | Consultar el seguimiento del envío |
 | PUT | `/api/deliveries/:id` | Actualizar una entrega |
 | DELETE | `/api/deliveries/:id` | Eliminar una entrega |
 | POST | `/api/deliveries/:id/proof` | Cargar un comprobante |
@@ -918,6 +994,8 @@ GET /api/orders?status=created&priority=normal&page=1&limit=5
 - No se permite cambiar el pedido asociado mediante PUT.
 - No se permite modificar directamente los comprobantes.
 - Las fechas internas no pueden establecerse arbitrariamente mediante POST o PUT.
+- La primera asignación de un repartidor registra `assignedAt` si todavía no existe.
+- La primera actualización al estado `delivered` registra `deliveredAt` si todavía no existe. Las fechas registradas se conservan en actualizaciones posteriores.
 - La eliminación de una entrega desvincula su referencia del pedido asociado.
 
 #### Ejemplo de creación
@@ -987,6 +1065,82 @@ Disponible en desarrollo y testing.
 | GET | `/api/health` | Verificar el estado de la aplicación |
 
 Disponible en todos los entornos.
+
+---
+
+## Tracking de envíos
+
+El seguimiento reutiliza los modelos Order y Delivery y la arquitectura Controller → Service → Repository. No requiere nuevas colecciones.
+
+```http
+GET /api/deliveries/:id/tracking
+```
+
+### Ejemplo de respuesta — HTTP 200
+
+```json
+{
+  "status": "success",
+  "payload": {
+    "deliveryId": "671a2b3c4d5e6f7890123458",
+    "orderId": "671a2b3c4d5e6f7890123457",
+    "status": "in_transit",
+    "priority": "normal",
+    "driver": {
+      "_id": "671a2b3c4d5e6f7890123459",
+      "firstName": "Carlos",
+      "lastName": "Gomez"
+    },
+    "assignedAt": "2026-12-08T15:00:00.000Z",
+    "deliveredAt": null,
+    "createdAt": "2026-12-08T14:00:00.000Z",
+    "updatedAt": "2026-12-08T16:00:00.000Z"
+  }
+}
+```
+
+Los identificadores y fechas son ilustrativos. El endpoint devuelve datos básicos del repartidor, no sus contraseñas, documentos ni email. Tampoco devuelve comprobantes ni el detalle completo del pedido. Cuando una referencia poblada no existe, `orderId` o `driver` pueden ser `null`.
+
+| HTTP | Resultado |
+|---|---|
+| 200 | Seguimiento obtenido correctamente |
+| 400 | `INVALID_DELIVERY_ID` |
+| 404 | `DELIVERY_NOT_FOUND` |
+| 500 | `INTERNAL_SERVER_ERROR` |
+
+### Flujo de ejemplo
+
+1. Crear un cliente y un pedido.
+2. Crear una entrega sin repartidor (`pending`).
+3. Si existe un repartidor válido, actualizar `driver` y `status: assigned` mediante PUT.
+4. Actualizar el estado a `in_transit`.
+5. Actualizar el estado a `delivered`.
+6. Consultar el tracking después de cada actualización.
+
+```bash
+curl -i http://localhost:8080/api/deliveries/ID_DE_LA_ENTREGA/tracking
+```
+
+Para asignar un repartidor existente:
+
+```json
+{
+  "driver": "ID_DEL_REPARTIDOR",
+  "status": "assigned"
+}
+```
+
+Para finalizar la entrega mediante PUT:
+
+```json
+{
+  "status": "delivered"
+}
+```
+
+El servidor administra las fechas internas, conserva las primeras fechas registradas y rechaza su modificación directa por el cliente. No se reconstruyen automáticamente fechas históricas faltantes. El flujo anterior es ilustrativo: la API no impone una máquina de estados secuencial ni sincroniza automáticamente todos los estados del pedido y la entrega. El seguimiento representa el estado actual y las fechas registradas, no un historial completo de eventos ni geolocalización en tiempo real.
+
+En Compose es posible probar una entrega sin repartidor; el registro público de usuarios no admite crear drivers. Para disponer de repartidores mediante el seed se utiliza el entorno de desarrollo conectado a una base compatible con transacciones.
 
 ---
 
@@ -1230,6 +1384,7 @@ Contempla:
 - Errores de validación de Mongoose.
 - Identificadores inválidos.
 - Errores de JSON.
+- Cuerpos HTTP que superan el límite permitido.
 - Errores de claves duplicadas.
 - Errores de Multer.
 - Rutas inexistentes.
@@ -1305,6 +1460,7 @@ El registro de la ruta de la solicitud utiliza su path sin incluir los parámetr
 | `SEED_FORBIDDEN` | 403 | Seed no permitido |
 | `INVALID_ID` | 400 | Identificador inválido |
 | `INVALID_JSON` | 400 | JSON mal formado |
+| `PAYLOAD_TOO_LARGE` | 413 | Cuerpo HTTP superior a 100 kB |
 | `VALIDATION_ERROR` | 400 | Error de validación |
 | `ROUTE_NOT_FOUND` | 404 | Ruta inexistente |
 | `INTERNAL_SERVER_ERROR` | 500 | Error interno |
@@ -1314,6 +1470,26 @@ El registro de la ruta de la solicitud utiliza su path sin incluir los parámetr
 | `INVALID_FILE_FIELD` | 400 | Campo de archivo incorrecto |
 | `INVALID_DOCUMENT_TYPE` | 400 | Tipo de documento inválido |
 | `FILE_UPLOAD_ERROR` | 500 | Error durante la carga |
+
+### Límite del cuerpo HTTP
+
+`express.json()` y `express.urlencoded()` se configuran explícitamente con `limit: "100kb"` (102.400 bytes). Las solicitudes que exceden el límite de estos parsers se rechazan antes de ejecutar la lógica de negocio.
+
+```json
+{
+  "status": "error",
+  "message": "El cuerpo de la solicitud supera el tamaño máximo permitido de 100 kB",
+  "code": "PAYLOAD_TOO_LARGE"
+}
+```
+
+La respuesta utiliza HTTP 413. Este límite es independiente de las cargas `multipart/form-data`, que se controlan mediante Multer y admiten hasta 5.242.880 bytes por archivo.
+
+Ejemplo reproducible con Node.js:
+
+```bash
+node -e "fetch('http://localhost:8080/api/users',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({firstName:'A'.repeat(110000)})}).then(async r=>console.log(r.status,await r.json()))"
+```
 
 ### Ejemplos de pruebas
 
@@ -1418,8 +1594,12 @@ El nivel puede configurarse mediante `LOG_LEVEL`.
 ```text
 logs/
 ├── combined-YYYY-MM-DD.log
-└── error-YYYY-MM-DD.log
+├── error-YYYY-MM-DD.log
+├── combined.log -> combined-YYYY-MM-DD.log
+└── error.log -> error-YYYY-MM-DD.log
 ```
+
+Los nombres `combined.log` y `error.log` son enlaces simbólicos al archivo activo de cada transporte, mediante `createSymlink` y `symlinkName`. Se conserva la rotación por fecha y tamaño. La creación de enlaces en Windows puede depender de los permisos del sistema; su funcionamiento se comprobó en el contenedor Linux.
 
 #### Archivo combined
 
@@ -1523,19 +1703,21 @@ Swagger permite:
 
 ### Documentación por entorno
 
-Swagger adapta su documentación según `NODE_ENV`.
+Swagger adapta su documentación según `NODE_ENV` y su disponibilidad se controla mediante `SWAGGER_ENABLED`. La tabla siguiente corresponde a Swagger habilitado.
 
 | Categoría | Development / Test | Production |
 |---|---:|---:|
 | Users | 6 | 6 |
 | Orders | 5 | 5 |
-| Deliveries | 6 | 6 |
+| Deliveries | 7 | 7 |
 | Health | 1 | 1 |
 | Mocks | 5 | 0 |
 | Logger | 1 | 0 |
-| **Total** | **24** | **18** |
+| **Total** | **25** | **19** |
 
 En producción se excluyen las rutas y categorías de mocks y logger.
+
+Con `SWAGGER_ENABLED=false` no se registra Swagger UI, incluso en desarrollo. Con `true` (valor predeterminado) permanece accesible, con la documentación correspondiente al entorno. El tracking está documentado mediante un esquema específico dentro de `deliveries.yaml`, sin incrementar los 18 esquemas compartidos.
 
 La documentación utiliza una URL relativa:
 
@@ -1604,6 +1786,40 @@ Los esquemas permiten representar de manera diferenciada los listados optimizado
 
 ---
 
+## Colección Postman
+
+La colección exportada en formato Postman v2.1 se encuentra en:
+
+```text
+postman/ShipNow.postman_collection.json
+```
+
+Incluye 33 solicitudes de usuarios, pedidos, entregas, tracking, mocks, Health Check y Logger, junto con ejemplos de solicitudes válidas e inválidas.
+
+### Importación y uso
+
+1. Abrir Postman y seleccionar Import.
+2. Elegir el archivo JSON de la carpeta `postman/`.
+3. Revisar las variables de la colección.
+4. Confirmar que la API se encuentra disponible.
+5. Ejecutar individualmente las solicitudes de interés.
+
+| Variable | Uso |
+|---|---|
+| `baseUrl` | `http://localhost:8080` |
+| `customerId` | Identificador de un cliente existente |
+| `driverId` | Identificador de un repartidor existente |
+| `orderId` | Identificador del pedido |
+| `deliveryId` | Identificador de la entrega |
+
+Las solicitudes de creación de cliente, pedido y entrega guardan sus identificadores mediante scripts de Postman cuando la operación tiene éxito. El repartidor debe existir previamente. Los archivos multipart se seleccionan manualmente desde la computadora del evaluador.
+
+No ejecutar toda la colección indiscriminadamente: contiene operaciones de eliminación, seed y casos de error intencionales. En producción, mocks y logger responden 404. El registro público de drivers responde 403. Para utilizar el seed, iniciar desarrollo con MongoDB compatible con transacciones. Los IDs de una base de datos no son necesariamente válidos en otra; actualizar las variables al cambiar de entorno.
+
+La colección complementa Swagger y la suite automatizada. Su importación y ejecución completa no forman parte de las verificaciones automatizadas realizadas.
+
+---
+
 ## Testing automatizado
 
 El proyecto incorpora pruebas automatizadas para verificar el comportamiento de la API y sus reglas de negocio.
@@ -1630,13 +1846,13 @@ npm ci --include=dev
 npm test
 ```
 
-Resultado obtenido al finalizar la Pre-entrega 8:
+Resultado esperado de la suite del proyecto final:
 
 ```text
-206 passing
+232 passing
 ```
 
-Todas las pruebas finalizaron correctamente, sin tests fallidos. La suite se ejecutó nuevamente de forma local después de actualizar las dependencias durante la revisión de seguridad, con el mismo resultado: 206 pruebas aprobadas.
+La pre-entrega 8 registró 206 pruebas aprobadas. Durante las mejoras finales se confirmó una ejecución de 226 pruebas aprobadas y posteriormente se incorporaron seis pruebas de tracking. El total de 232 corresponde a la suite prevista; debe confirmarse mediante `npm test` en la revisión de cierre.
 
 ### Configuración del script
 
@@ -1696,7 +1912,8 @@ No es necesario proporcionar credenciales externas ni crear un archivo `.env.tes
 ```text
 tests/
 ├── config/
-│   └── test.setup.js
+│   ├── test.setup.js
+│   └── config.test.js
 ├── users/
 │   ├── users.test.js
 │   └── documents.test.js
@@ -1711,10 +1928,16 @@ tests/
 │   └── logger.test.js
 ├── swagger/
 │   └── swagger.test.js
-└── middlewares/
+├── middlewares/
+│   ├── error.test.js
+│   └── upload.test.js
+├── health/
+│   └── health.test.js
+└── utils/
+    └── pagination.test.js
 ```
 
-También se incorporaron verificaciones automatizadas del Health Check y del middleware global de errores.
+También se incorporaron verificaciones automatizadas del Health Check, configuración y middleware global de errores.
 
 ### Pruebas de usuarios
 
@@ -1786,6 +2009,10 @@ Se verifica:
 - Rechazo de operadores MongoDB.
 - Paginación.
 - Filtros por estado, prioridad y repartidor.
+- Tracking con y sin repartidor.
+- Flujo de creación, asignación, tránsito y entrega.
+- Registro y conservación de las fechas internas.
+- Errores 400 y 404 del tracking.
 
 ### Pruebas de mocks
 
@@ -1839,6 +2066,8 @@ Se verifica:
 - Clasificación de errores 5xx.
 - Protección de detalles internos.
 - Exclusión de parámetros de consulta en los logs.
+- Rechazo de cuerpos JSON y URL encoded superiores a 100 kB.
+- Comprobación del límite exacto y de JSON inválido.
 
 ### Pruebas adicionales
 
@@ -1851,7 +2080,9 @@ La suite también verifica:
 - Recursos estáticos de Swagger.
 - Documentación de endpoints.
 - Creación automática de directorios.
-- Funcionamiento de Health Check.
+- Funcionamiento de Health Check y estados de conexión de Mongoose.
+- Swagger habilitado y deshabilitado, incluidos recursos estáticos.
+- Validación y valores predeterminados de `SWAGGER_ENABLED`.
 
 ### Evolución de la suite
 
@@ -1861,6 +2092,8 @@ La suite también verifica:
 | Módulo 7 | 83 |
 | Módulo 8 antes de la auditoría | 159 |
 | Módulo 8 después de la auditoría | 206 |
+| Mejoras finales del profesor (ejecución confirmada) | 226 |
+| Proyecto final con tracking (total previsto) | 232 |
 
 Durante el Módulo 8 se incorporaron 123 pruebas adicionales respecto al cierre del Módulo 7.
 
@@ -1878,6 +2111,17 @@ De ellas, 47 corresponden a las pruebas de regresión incorporadas durante la au
 | Mocks | 8 |
 | Middleware de errores | 6 |
 | **Total** | **47** |
+
+### Ampliación para el proyecto final
+
+| Componente | Nuevos tests |
+|---|---:|
+| Health Check | 4 |
+| Límites HTTP y middleware | 5 |
+| Disponibilidad de Swagger | 4 |
+| Configuración | 7 |
+| Tracking | 6 |
+| **Total** | **26** |
 
 ### Aislamiento y limpieza
 
@@ -2753,11 +2997,15 @@ Los archivos se mantienen fuera del repositorio.
 
 MongoDB almacena los metadatos correspondientes en lugar del contenido binario completo de los documentos.
 
+### Límites del body HTTP
+
+Los parsers JSON y URL encoded establecen un límite explícito de 100 kB. El middleware global convierte `entity.too.large` en `PAYLOAD_TOO_LARGE` (HTTP 413). Las cargas multipart mantienen sus límites independientes de Multer.
+
 ### Preparación para escalabilidad
 
 Las medidas incorporadas permiten mejorar el comportamiento de la aplicación y facilitan su despliegue mediante contenedores.
 
-La aplicación todavía utiliza almacenamiento local para logs y archivos.
+La aplicación utiliza almacenamiento local para logs y archivos; Docker Compose lo conserva mediante volúmenes nombrados.
 
 Por lo tanto, un despliegue horizontal con múltiples instancias requeriría resolver la persistencia y disponibilidad compartida de esos archivos.
 
@@ -2951,483 +3199,292 @@ No sustituyen un sistema completo de autenticación, autorización, control de a
 
 ## Docker
 
-Durante el Módulo 8 se incorporó una configuración de Docker para construir y ejecutar ShipNow en un entorno Linux aislado.
+ShipNow dispone de dos modalidades de ejecución en contenedores: Docker Compose (recomendada para la evaluación) y contenedor independiente conectado a una instancia externa de MongoDB.
 
 ### Objetivos
 
-- Reproducir el entorno de ejecución.
-- Separar la aplicación del sistema operativo anfitrión.
-- Utilizar una versión definida de Node.js.
-- Instalar únicamente las dependencias de producción.
-- Excluir archivos sensibles.
-- Ejecutar la aplicación con un usuario sin privilegios.
-- Facilitar el despliegue.
-- Verificar el comportamiento real en producción.
+- Reproducir el entorno Linux de ejecución.
+- Separar la instalación de dependencias de la imagen final mediante multi-stage.
+- Utilizar Node.js 24 LTS y únicamente las dependencias de producción.
+- Ejecutar la API con un usuario sin privilegios.
+- Evitar incorporar credenciales, documentos y registros a la imagen.
+- Coordinar la API y MongoDB mediante healthchecks y una red de Compose.
+- Mantener datos, archivos y logs mediante volúmenes persistentes.
 
 ### Docker Desktop
 
-Para utilizar Docker en Windows se puede instalar Docker Desktop.
-
-Documentación oficial:
-
-https://docs.docker.com/desktop/setup/install/windows-install/
-
-Se recomienda utilizar el motor de contenedores Linux mediante WSL 2.
-
-Verificar la instalación:
+En Windows se recomienda Docker Desktop con contenedores Linux y WSL 2. Documentación: https://docs.docker.com/desktop/setup/install/windows-install/
 
 ```bash
 docker --version
-```
-
-```bash
 docker compose version
-```
-
-Comprobar el funcionamiento del motor:
-
-```bash
 docker run hello-world
 ```
 
-Resultado esperado:
+### Dockerfile multi-stage
 
-```text
-Hello from Docker!
-This message shows that your installation appears to be working correctly.
-```
-
-Docker Compose no es necesario para ejecutar la implementación actual.
-
-### Dockerfile
-
-El archivo se encuentra en la raíz del proyecto:
-
-```text
-Dockerfile
-```
-
-Contenido:
+El Dockerfile se encuentra en la raíz del proyecto. Su configuración funcional es:
 
 ```dockerfile
-# Imagen oficial de Node.js LTS.
-FROM node:24-trixie-slim
+# STAGE 1: Instalación de dependencias de producción.
+FROM node:24-trixie-slim AS dependencies
 
-# Directorio de trabajo dentro del contenedor.
 WORKDIR /app
-
-# Configuración del entorno de producción.
 ENV NODE_ENV=production
-
-# Copiar los archivos de dependencias.
 COPY package.json package-lock.json ./
-
-# Instalar únicamente las dependencias de producción.
 RUN npm ci --omit=dev
 
-# Copiar el código fuente de la aplicación.
-COPY --chown=node:node src ./src
+# STAGE 2: Imagen final de ejecución.
+FROM node:24-trixie-slim AS runtime
 
-# Crear los directorios necesarios para logs y archivos.
+WORKDIR /app
+ENV NODE_ENV=production
+COPY --chown=node:node package.json package-lock.json ./
+COPY --from=dependencies --chown=node:node /app/node_modules ./node_modules
+COPY --chown=node:node src ./src
 RUN mkdir -p logs uploads \
     && chown -R node:node logs uploads
-
-# Ejecutar la aplicación con un usuario sin privilegios.
 USER node
-
-# Documentar el puerto utilizado por la API.
 EXPOSE 8080
-
-# Iniciar el servidor.
+HEALTHCHECK --interval=30s --timeout=5s --start-period=30s --retries=3 \
+    CMD node -e "fetch('http://127.0.0.1:' + (process.env.PORT || 8080) + '/api/health').then(res => process.exit(res.status === 200 ? 0 : 1)).catch(() => process.exit(1))"
 CMD ["node", "src/server.js"]
 ```
 
-### Explicación del Dockerfile
-
 | Instrucción | Función |
 |---|---|
-| `FROM` | Define la imagen base |
-| `WORKDIR` | Establece el directorio de trabajo |
-| `ENV` | Configura el entorno |
-| `COPY` | Copia archivos necesarios |
-| `RUN` | Ejecuta instrucciones de construcción |
-| `USER` | Define el usuario de ejecución |
-| `EXPOSE` | Documenta el puerto del contenedor |
-| `CMD` | Establece el comando de inicio |
+| `FROM ... AS dependencies` | Etapa de instalación de dependencias |
+| `RUN npm ci --omit=dev` | Instalación reproducible sin dependencias de desarrollo |
+| `FROM ... AS runtime` | Imagen final de ejecución |
+| `COPY --from=dependencies` | Copia únicamente las dependencias instaladas |
+| `COPY --chown=node:node` | Copia archivos con propietario adecuado |
+| `USER node` | Ejecuta la API sin privilegios de root |
+| `EXPOSE 8080` | Documenta el puerto HTTP |
+| `HEALTHCHECK` | Comprueba automáticamente la disponibilidad de la API |
+| `CMD` | Inicia `src/server.js` |
 
-### Imagen base
-
-```dockerfile
-FROM node:24-trixie-slim
-```
-
-Se utiliza una imagen oficial de Node.js 24 LTS basada en Debian 13 Trixie Slim.
-
-Esta imagen proporciona el entorno necesario para ejecutar la aplicación.
-
-### Instalación de dependencias
-
-```dockerfile
-RUN npm ci --omit=dev
-```
-
-Se utilizan las versiones registradas en `package-lock.json`.
-
-Se excluyen las dependencias de desarrollo, incluyendo:
-
-- Nodemon.
-- Mocha.
-- Chai.
-- Supertest.
-- cross-env.
-- mongodb-memory-server.
-
-Esto evita incorporar herramientas innecesarias en la imagen de producción.
-
-### Caché de construcción
-
-Los archivos de dependencias se copian antes del código fuente.
-
-De esta manera, Docker puede reutilizar la capa de instalación de dependencias cuando `package.json` y `package-lock.json` no cambian.
-
-### Usuario sin privilegios
-
-La aplicación se ejecuta mediante:
-
-```dockerfile
-USER node
-```
-
-Esto evita ejecutar el proceso principal como usuario `root`.
-
-Los directorios de logs y uploads se preparan con los permisos correspondientes.
+Se reutiliza la misma imagen base en ambas etapas para mantener compatibilidad de dependencias. La imagen final no incorpora la caché de npm generada en la etapa de instalación. No contiene los tests, herramientas de desarrollo ni archivos `.env`.
 
 ### Construcción de la imagen
 
-Con Docker iniciado, ejecutar desde la raíz del proyecto:
-
 ```bash
-docker build --pull -t shipnow-api:1.0.0 .
-```
-
-Donde:
-
-- `docker build` construye la imagen.
-- `--pull` comprueba si hay una versión más reciente de la imagen base.
-- `-t` asigna nombre y etiqueta.
-- `shipnow-api` es el nombre.
-- `1.0.0` es la versión.
-- `.` utiliza el directorio actual como contexto.
-
-### Verificar la imagen
-
-```bash
+docker build --pull -t shipnow-api:1.2.0 .
 docker images shipnow-api
 ```
 
-El comando muestra el repositorio, la etiqueta, el identificador y el tamaño de la imagen local. El identificador y el tamaño pueden variar según el entorno y las versiones utilizadas durante la construcción.
+Los tamaños observados durante el desarrollo fueron:
 
-### Configuración externa
+| Imagen | Tamaño informado |
+|---|---:|
+| `shipnow-api:1.0.0` | 433 MB |
+| `shipnow-api:1.1.0` | 433 MB |
+| `shipnow-api:1.2.0` | 403 MB |
 
-Las credenciales de MongoDB no se incluyen en la imagen.
+La reducción observada es de 30 MB, aproximadamente 6,93 %. Los tamaños pueden variar según la plataforma y las versiones de imágenes utilizadas. La versión 1.2.0 es una etiqueta de imagen; no implica modificar la versión 1.0.0 del paquete npm.
 
-El archivo `.env` se proporciona externamente al ejecutar el contenedor.
+### Healthcheck de la API
 
-Esto permite reutilizar la misma imagen con diferentes configuraciones.
-
-Ejemplo:
-
-```env
-PORT=8080
-MONGODB_URI=URI_DE_MONGODB
-NODE_ENV=production
-LOG_LEVEL=info
-```
-
-La URI debe corresponder a una instancia de MongoDB accesible desde el contenedor.
-
-Cuando se utiliza MongoDB Atlas, la configuración de acceso de red debe permitir la conexión desde el entorno correspondiente.
-
-### Ejecutar el contenedor
-
-Antes de ejecutar Docker, detener cualquier servidor local que esté utilizando el puerto 8080.
-
-Ejecutar desde la raíz del proyecto:
-
-```bash
-docker run -d \
-  --name shipnow-api \
-  -p 8080:8080 \
-  --env-file .env \
-  -e NODE_ENV=production \
-  -e LOG_LEVEL=info \
-  -e PORT=8080 \
-  shipnow-api:1.0.0
-```
-
-También puede ejecutarse en una sola línea:
-
-```bash
-docker run -d --name shipnow-api -p 8080:8080 --env-file .env -e NODE_ENV=production -e LOG_LEVEL=info -e PORT=8080 shipnow-api:1.0.0
-```
-
-### Parámetros
-
-| Parámetro | Descripción |
+| Parámetro | Valor |
 |---|---|
-| `-d` | Ejecuta el contenedor en segundo plano |
-| `--name` | Asigna un nombre al contenedor |
-| `-p 8080:8080` | Publica el puerto |
-| `--env-file .env` | Proporciona variables externas |
-| `-e NODE_ENV=production` | Configura producción |
-| `-e LOG_LEVEL=info` | Configura el nivel de logging |
-| `-e PORT=8080` | Define el puerto interno |
+| Intervalo | 30 segundos |
+| Timeout | 5 segundos |
+| Período inicial | 30 segundos |
+| Fallos consecutivos | 3 |
 
-El puerto publicado mediante `-p 8080:8080` puede quedar accesible desde otras interfaces de red del equipo.
+El comando interno utiliza `fetch()` de Node.js y consulta `/api/health`. Devuelve código de salida 0 ante HTTP 200 y 1 ante otra respuesta o fallo de conexión. Docker distingue los estados `starting`, `healthy` y `unhealthy`. Un estado `unhealthy` por sí solo no reinicia automáticamente el contenedor.
 
-Si se desea limitar las pruebas al propio equipo, puede utilizarse:
+### Docker Compose
 
-```text
--p 127.0.0.1:8080:8080
+Archivo `docker-compose.yml` en la raíz del proyecto (comentarios omitidos en este ejemplo):
+
+```yaml
+name: shipnow
+
+services:
+  mongodb:
+    image: mongo:8.0
+    restart: unless-stopped
+    volumes:
+      - mongodb_data:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "quit(db.adminCommand({ ping: 1 }).ok === 1 ? 0 : 1)"]
+      interval: 10s
+      timeout: 5s
+      start_period: 30s
+      retries: 5
+
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: shipnow-api:1.2.0
+    restart: unless-stopped
+    ports:
+      - "8080:8080"
+    environment:
+      NODE_ENV: production
+      PORT: 8080
+      MONGODB_URI: mongodb://mongodb:27017/shipnow
+      LOG_LEVEL: info
+      SWAGGER_ENABLED: "true"
+    depends_on:
+      mongodb:
+        condition: service_healthy
+    volumes:
+      - api_logs:/app/logs
+      - api_uploads:/app/uploads
+
+volumes:
+  mongodb_data:
+  api_logs:
+  api_uploads:
 ```
 
-### Verificar el contenedor
+#### Servicios y red
+
+- `api`: construye la imagen multi-stage y publica el puerto 8080.
+- `mongodb`: utiliza la imagen oficial MongoDB 8.0 y no publica el puerto 27017 al host.
+- `shipnow_default`: red de Compose que permite resolver el nombre `mongodb` desde la API.
+- `depends_on` con `service_healthy`: espera el healthcheck exitoso de MongoDB antes de iniciar la API.
+- `restart: unless-stopped`: política de reinicio ante finalización del proceso, no ante un simple estado `unhealthy`.
+
+MongoDB se comprueba mediante `mongosh` y `db.adminCommand({ ping: 1 })`. La API hereda el healthcheck del Dockerfile.
+
+#### Volúmenes persistentes
+
+| Volumen lógico | Nombre creado | Ruta en el contenedor |
+|---|---|---|
+| `mongodb_data` | `shipnow_mongodb_data` | `/data/db` |
+| `api_logs` | `shipnow_api_logs` | `/app/logs` |
+| `api_uploads` | `shipnow_api_uploads` | `/app/uploads` |
+
+Los volúmenes nombrados conservan su contenido al detener, eliminar y recrear los contenedores mediante Compose, siempre que no se eliminen los volúmenes. Los metadatos de los archivos permanecen en MongoDB, mientras que el contenido físico se almacena en uploads.
+
+#### Configuración y alcance
+
+Compose utiliza variables explícitas en `environment`, sin requerir credenciales de Atlas ni un `.env` local. Su base de datos es independiente de la utilizada en desarrollo.
+
+MongoDB funciona como instancia standalone sin autenticación y sin puerto publicado al host. Es una configuración académica para un entorno controlado, no un despliegue público seguro. La API publica el puerto 8080 en las interfaces del host; para restringirlo al equipo local puede cambiarse el mapeo a `127.0.0.1:8080:8080`.
+
+El seed transaccional necesita un replica set o clúster compatible. No se habilita en Compose porque este entorno ejecuta la API en producción. Para generar repartidores mediante seed se debe utilizar el entorno de desarrollo con una base compatible con transacciones. No se deben utilizar datos personales reales durante la evaluación.
+
+### Ejecutar Docker Compose
+
+Desde la raíz del proyecto, con Docker iniciado y el puerto 8080 libre:
 
 ```bash
-docker ps
+docker compose config
+docker compose up -d --build
+docker compose ps
 ```
 
-También puede consultarse específicamente ShipNow:
-
-```bash
-docker ps -a --filter name=shipnow-api
-```
-
-Resultado esperado:
-
-```text
-STATUS: Up
-PORTS: 8080->8080/tcp
-```
-
-### Verificar Health Check
+Ambos servicios deben alcanzar el estado `healthy`.
 
 ```bash
 curl -i http://localhost:8080/api/health
+curl -i http://localhost:8080/api/users
+curl -i http://localhost:8080/api/orders
+curl -i http://localhost:8080/api/deliveries
 ```
 
-Respuesta esperada:
+Swagger: http://localhost:8080/api/docs
 
-```json
-{
-  "status": "ok",
-  "environment": "production",
-  "uptime": 120,
-  "timestamp": "2026-12-03T12:00:00.000Z"
-}
-```
+En producción y con Swagger habilitado se documentan Users, Orders, Deliveries y Health, con 19 operaciones previstas. Los endpoints internos de mocks y logger devuelven 404.
 
-Los valores de fecha y tiempo de ejecución pueden variar.
-
-### Acceder a Swagger
-
-```text
-http://localhost:8080/api/docs
-```
-
-En producción deben aparecer únicamente:
-
-- Users.
-- Orders.
-- Deliveries.
-- Health.
-
-### Verificar endpoints principales
+### Verificar logs, uploads y usuario de ejecución
 
 ```bash
-curl -i "http://localhost:8080/api/users?page=1&limit=10"
+docker compose exec api whoami
+docker compose exec api ls -la logs
+docker compose exec api cat logs/combined.log
+docker compose exec api ls -la uploads
+docker compose exec api sh -c 'test -w logs && test -w uploads && echo OK'
+```
+
+Winston escribe en archivos en producción. `docker compose logs api` muestra la salida estándar y de error del proceso, no necesariamente los registros de Winston.
+
+```bash
+docker compose logs mongodb
+docker volume ls
+```
+
+### Detener, recrear y actualizar los servicios
+
+```bash
+docker compose stop
+docker compose start
+```
+
+Para eliminar los contenedores y la red, conservando los volúmenes:
+
+```bash
+docker compose down
+docker compose up -d
+```
+
+Para incorporar modificaciones del código:
+
+```bash
+docker compose up -d --build
+```
+
+**Advertencia:** `docker compose down -v` elimina los volúmenes del proyecto, incluidos los datos de MongoDB, logs y archivos subidos. No utilizarlo para una detención normal ni sin respaldo de los datos necesarios.
+
+### Verificación reproducible de persistencia
+
+1. Iniciar Compose y comprobar que ambos servicios están saludables.
+2. Crear un cliente de prueba mediante POST `/api/users`.
+3. Conservar el ID devuelto.
+4. Ejecutar `docker compose down` sin `-v`.
+5. Ejecutar `docker compose up -d`.
+6. Consultar el cliente mediante GET `/api/users/:id` o el listado de usuarios.
+7. Confirmar que mantiene el mismo ID y datos.
+
+Esta prueba se realizó satisfactoriamente durante la entrega final. También se verificaron los archivos activos de Winston y los directorios de uploads después de recrear los contenedores. No se realizó una prueba específica de supervivencia de un archivo físico subido mediante Multer después de recrear los servicios.
+
+### Alternativa: contenedor independiente con MongoDB externo
+
+Esta modalidad conserva la configuración de las entregas anteriores. Requiere un archivo `.env` válido y una instancia de MongoDB accesible desde el contenedor.
+
+No ejecutar simultáneamente con Compose si ambos utilizan el puerto 8080.
+
+```bash
+docker build --pull -t shipnow-api:1.2.0 .
+docker run -d --name shipnow-api -p 8080:8080 --env-file .env -e NODE_ENV=production -e LOG_LEVEL=info -e PORT=8080 -e SWAGGER_ENABLED=true shipnow-api:1.2.0
 ```
 
 ```bash
-curl -i "http://localhost:8080/api/orders?page=1&limit=10"
-```
-
-```bash
-curl -i "http://localhost:8080/api/deliveries?page=1&limit=10"
-```
-
-### Verificar endpoints internos
-
-```bash
-curl -i http://localhost:8080/api/mocks/users
-```
-
-```bash
-curl -i http://localhost:8080/api/logger-test
-```
-
-Resultado esperado en producción:
-
-```json
-{
-  "status": "error",
-  "message": "Ruta no encontrada",
-  "code": "ROUTE_NOT_FOUND"
-}
-```
-
-Código HTTP esperado:
-
-```text
-404 Not Found
-```
-
-### Verificar usuario de ejecución
-
-```bash
+docker ps
+docker inspect --format='{{json .State.Health}}' shipnow-api
 docker exec shipnow-api whoami
-```
-
-Resultado esperado:
-
-```text
-node
-```
-
-### Verificar logs
-
-```bash
 docker exec shipnow-api ls -la logs
 ```
 
-Archivos esperados:
-
-```text
-combined-YYYY-MM-DD.log
-error-YYYY-MM-DD.log
-```
-
-Para consultar el contenido de un archivo generado:
-
-```bash
-docker exec shipnow-api cat logs/combined-2026-12-03.log
-```
-
-Reemplazar la fecha por la correspondiente.
-
-El comando `docker logs` permite consultar la salida estándar del contenedor.
-
-Los logs de Winston de producción se almacenan en archivos, por lo que no necesariamente aparecen en esa salida.
-
-### Verificar uploads
-
-```bash
-docker exec shipnow-api ls -la uploads
-```
-
-Directorios esperados:
-
-```text
-delivery-proofs
-driver-licenses
-temp
-user-documents
-```
-
-### Verificar permisos
-
-```bash
-docker exec shipnow-api sh -c "test -w logs && test -w uploads && echo OK"
-```
-
-Resultado esperado:
-
-```text
-OK
-```
-
-### Detener el contenedor
-
-```bash
-docker stop shipnow-api
-```
-
-Este comando detiene el contenedor sin eliminarlo.
-
-### Reiniciar un contenedor existente
-
-```bash
-docker start shipnow-api
-```
-
-### Eliminar el contenedor
-
-```bash
-docker rm shipnow-api
-```
-
-El contenedor debe estar detenido antes de utilizar este comando.
-
-### Reconstruir la imagen
-
-Cuando se modifica el código fuente, las dependencias o el Dockerfile, es necesario reconstruir la imagen:
-
-```bash
-docker build --pull -t shipnow-api:1.0.0 .
-```
-
-Para ejecutar la imagen actualizada se debe crear un nuevo contenedor.
-
-Si existe un contenedor anterior con el mismo nombre:
+Para detener o eliminar el contenedor independiente:
 
 ```bash
 docker stop shipnow-api
 docker rm shipnow-api
 ```
 
-Luego ejecutar nuevamente el comando `docker run`.
-
-**Importante:** antes de eliminar un contenedor deben respaldarse los archivos que sea necesario conservar.
-
-La configuración actual no utiliza volúmenes persistentes.
-
-### Persistencia de datos
-
-MongoDB se ejecuta externamente al contenedor de ShipNow.
-
-Los registros de la base de datos permanecen en la instancia de MongoDB utilizada.
-
-Sin embargo, los archivos de logs y uploads se almacenan dentro del sistema de archivos del contenedor.
-
-Detener y volver a iniciar el mismo contenedor conserva normalmente esos archivos.
-
-Eliminar el contenedor elimina su almacenamiento local no persistido externamente.
-
-Los metadatos de MongoDB no sustituyen los archivos físicos.
-
-La incorporación de volúmenes persistentes forma parte de las mejoras previstas para el proyecto final.
+El ejemplo de `docker run` no monta volúmenes: eliminar ese contenedor elimina su almacenamiento local de logs y uploads. Para persistencia de estos archivos utilizar Compose o configurar montajes explícitos. Los datos de MongoDB externo no se eliminan al quitar el contenedor de la API.
 
 ### Testing y Docker
 
-La imagen actual está orientada exclusivamente a producción.
-
-No contiene:
-
-- Dependencias de desarrollo.
-- Herramientas de testing.
-- Carpeta `tests/`.
-
-Por lo tanto, la suite automatizada se ejecuta localmente mediante:
+La imagen de producción no incorpora dependencias de desarrollo ni la carpeta tests. Ejecutar la suite desde el entorno local:
 
 ```bash
+npm ci --include=dev
 npm test
 ```
 
-La ejecución de tests dentro de una imagen específica de testing puede incorporarse posteriormente mediante un Dockerfile multi-stage.
+No se necesita MongoDB Atlas ni los servicios de Compose para ejecutar la suite automatizada.
 
 ---
 
 ## Verificaciones realizadas en Docker
+
+### Antecedentes de la Pre-entrega 8
 
 Durante la Pre-entrega 8 se construyó y ejecutó la imagen de ShipNow en un entorno Windows con Docker Desktop y contenedores Linux.
 
@@ -3611,6 +3668,30 @@ No se realizó una ejecución completa de la suite automatizada ni una prueba de
 
 Tras migrar a Debian 13 se eliminó el contenedor anterior, se creó uno nuevo y se verificaron nuevamente Health, Swagger, los tres endpoints de lectura, las restricciones de producción, el usuario de ejecución, los logs, los directorios de uploads y los permisos de escritura de las carpetas principales.
 
+### Verificaciones de la entrega final — 8 de diciembre de 2026
+
+| Comprobación | Resultado observado |
+|---|---|
+| Health Check con MongoDB conectado | HTTP 200, estado `connected` |
+| Cuerpo JSON y URL encoded excesivo | HTTP 413 |
+| Swagger configurable | Habilitación y deshabilitación comprobadas localmente |
+| Imagen 1.1.0 con HEALTHCHECK | Construcción exitosa |
+| Detección de fallo de API | `unhealthy`, 3 y luego 4 fallos consecutivos |
+| Recuperación de API | `healthy`, contador 0 |
+| Dockerfile multi-stage 1.2.0 | 14/14 operaciones, 12,1 segundos |
+| Tamaño de imagen 1.2.0 | 403 MB frente a 433 MB anteriores |
+| `docker compose config` | Configuración válida |
+| MongoDB 8.0 y API | Ambos servicios `healthy` |
+| Dependencia `service_healthy` | MongoDB saludable antes de iniciar API |
+| MongoDB en Compose | Base inicialmente vacía; creación y consulta de cliente exitosas |
+| Persistencia de MongoDB | Mismo cliente, ID y fechas después de `down` y `up` |
+| Winston en Compose | Archivos con rotación y enlaces activos disponibles |
+| Uploads en Compose | Cuatro directorios disponibles, propiedad de `node` |
+
+La prueba de fallo del healthcheck se realizó suspendiendo y reanudando el proceso principal mediante señales STOP y CONT desde Docker. No se modificaron datos de Atlas ni se reinició el contenedor para recuperar el estado saludable. Esta prueba comprobó la falta de respuesta de la API, no una caída específica de MongoDB.
+
+Los tres volúmenes se crearon correctamente y se reutilizaron al recrear los servicios. Los archivos de auditoría de Winston conservaron sus fechas anteriores a la recreación. No se comprobó de extremo a extremo la persistencia de un documento físico subido mediante Multer. Las verificaciones históricas de la imagen 1.0.0 no deben confundirse con un nuevo análisis de seguridad de la imagen 1.2.0.
+
 ---
 
 ## Revisión de seguridad de dependencias e imágenes
@@ -3641,7 +3722,7 @@ Docker Scout requiere autenticación para el análisis realizado en este entorno
 
 ### Actualización de dependencias
 
-El análisis inicial de Docker Scout informó una vulnerabilidad crítica (CVE-2026-137199) en `cross-spawn@7.0.6`, dependencia transitiva de Swagger y cross-env. Se actualizó a `7.1.2`, fuera del rango vulnerable informado por Scout.
+El análisis inicial de Docker Scout informó una vulnerabilidad crítica asociada a la dependencia transitiva `cross-spawn`. Se actualizaron las dependencias y se repitió el análisis; la imagen histórica posterior no informó vulnerabilidades críticas.
 
 Se aplicaron además las correcciones compatibles propuestas por `npm audit fix`, sin utilizar `--force`.
 
@@ -3692,7 +3773,7 @@ Los resultados corresponden a los análisis realizados en esa fecha y pueden cam
 
 Las 17 vulnerabilidades altas restantes coinciden en cantidad con las informadas para la imagen base. No se evaluaron individualmente todas las vulnerabilidades restantes ni la disponibilidad de sus correcciones. Por lo tanto, la imagen no se considera libre de vulnerabilidades ni certificada para un despliegue público.
 
-Se conserva Trixie Slim para esta pre-entrega tras verificar nuevamente la API dentro del contenedor. La revisión periódica de dependencias, imágenes y riesgos pendientes deberá continuar antes de un despliegue comercial.
+Se conserva Trixie Slim para la entrega final. Los resultados anteriores pertenecen a la auditoría de la imagen 1.0.0; no se realizó un nuevo análisis completo de Docker Scout sobre la imagen 1.2.0. La revisión periódica de dependencias, imágenes y riesgos pendientes deberá continuar antes de un despliegue comercial.
 
 ---
 
@@ -3812,6 +3893,8 @@ También evita enviar credenciales, archivos cargados, logs y dependencias local
 
 La configuración de Docker instala sus propias dependencias para Linux y no reutiliza los `node_modules` del sistema anfitrión.
 
+La colección JSON de Postman se mantiene en el repositorio como documentación de prueba, sin archivos adjuntos personales ni credenciales reales. El Dockerfile copia únicamente los manifiestos npm, las dependencias y `src/`, por lo que no incorpora la colección a la imagen final.
+
 ---
 
 ## Scripts y comandos disponibles
@@ -3823,30 +3906,33 @@ La configuración de Docker instala sus propias dependencias para Linux y no reu
 | `npm ci --include=dev` | Instalación limpia con dependencias de desarrollo |
 | `npm install --include=dev` | Instalación de dependencias |
 | `npm ls --depth=0` | Consultar dependencias instaladas |
-| `npm run dev` | Ejecutar la aplicación con Nodemon |
+| `npm run dev` | Ejecutar con Nodemon |
 | `npm start` | Ejecutar la aplicación |
 | `npm test` | Ejecutar la suite automatizada |
-| `npm audit` | Analizar vulnerabilidades de dependencias |
+| `npm audit` | Analizar dependencias |
 | `npm audit --omit=dev` | Analizar dependencias de producción |
 
-### Docker
+### Docker y Docker Compose
 
 | Comando | Descripción |
 |---|---|
 | `docker --version` | Consultar versión de Docker |
-| `docker compose version` | Consultar versión de Docker Compose |
-| `docker run hello-world` | Verificar el motor de Docker |
-| `docker build --pull -t shipnow-api:1.0.0 .` | Construir la imagen |
-| `docker images shipnow-api` | Consultar la imagen |
-| `docker scout quickview shipnow-api:1.0.0` | Consultar vulnerabilidades de la imagen |
-| `docker ps` | Consultar contenedores activos |
-| `docker ps -a` | Consultar todos los contenedores |
-| `docker stop shipnow-api` | Detener el contenedor |
-| `docker start shipnow-api` | Iniciar un contenedor existente |
-| `docker rm shipnow-api` | Eliminar el contenedor detenido |
-| `docker exec shipnow-api whoami` | Consultar usuario de ejecución |
-| `docker exec shipnow-api ls -la logs` | Consultar archivos de logs |
-| `docker exec shipnow-api ls -la uploads` | Consultar directorios de archivos |
+| `docker compose version` | Consultar versión de Compose |
+| `docker compose config` | Validar configuración |
+| `docker compose up -d --build` | Construir y levantar API y MongoDB |
+| `docker compose ps` | Consultar servicios y estado de salud |
+| `docker compose stop` | Detener servicios |
+| `docker compose start` | Reiniciar servicios detenidos |
+| `docker compose down` | Eliminar contenedores y red, conservando volúmenes |
+| `docker compose exec api ls -la logs` | Consultar logs |
+| `docker compose exec api cat logs/combined.log` | Leer el registro general activo |
+| `docker compose exec api ls -la uploads` | Consultar directorios de carga |
+| `docker compose exec api whoami` | Consultar usuario del contenedor |
+| `docker compose logs mongodb` | Consultar salida de MongoDB |
+| `docker volume ls` | Consultar volúmenes |
+| `docker build --pull -t shipnow-api:1.2.0 .` | Construir imagen independiente |
+| `docker images shipnow-api` | Consultar imágenes |
+| `docker scout quickview shipnow-api:1.2.0` | Comando para un nuevo análisis de seguridad |
 
 ### Ejecución reproducible de tests desde cero
 
@@ -3857,100 +3943,75 @@ npm ci --include=dev
 npm test
 ```
 
-Resultado esperado:
+Total esperado de la suite final: `232 passing`. Confirmar el resultado en la ejecución de cierre. No se requieren credenciales de Atlas.
 
-```text
-206 passing
-```
-
-No se requiere una conexión externa a MongoDB Atlas para ejecutar estas pruebas.
-
-### Ejecución reproducible con Docker
+### Ejecución reproducible con Docker Compose
 
 ```bash
 git clone https://github.com/C-Lionel/Backend-III_ShipNow.git
 cd Backend-III_ShipNow
-```
-
-Crear y configurar el archivo `.env` a partir de `.env.example`.
-
-Construir la imagen:
-
-```bash
-docker build --pull -t shipnow-api:1.0.0 .
-```
-
-Ejecutar el contenedor:
-
-```bash
-docker run -d --name shipnow-api -p 8080:8080 --env-file .env -e NODE_ENV=production -e LOG_LEVEL=info -e PORT=8080 shipnow-api:1.0.0
-```
-
-Verificar la aplicación:
-
-```bash
+docker compose up -d --build
+docker compose ps
 curl -i http://localhost:8080/api/health
 ```
 
-Acceder a Swagger:
+Abrir http://localhost:8080/api/docs o importar `postman/ShipNow.postman_collection.json` en Postman. No es necesario crear `.env` para este modo.
 
-```text
-http://localhost:8080/api/docs
+### Verificación final del repositorio
+
+```bash
+git status --short
+git ls-files -- uploads logs .env .env.test node_modules coverage
 ```
+
+La segunda instrucción no debe devolver archivos. Verificar que el README, Dockerfile, `docker-compose.yml`, los archivos de ejemplo de entorno, la colección Postman y los tests se encuentren incluidos en el repositorio.
 
 ---
 
 ## Consideraciones y mejoras futuras
 
-La Pre-entrega 8 incorpora las funcionalidades de performance, configuración y Docker previstas para esta etapa.
+El proyecto final integra las funcionalidades desarrolladas durante los ocho módulos y las mejoras de integración final. Las siguientes consideraciones delimitan el alcance académico y no se presentan como funcionalidades implementadas.
 
-La implementación actual permite ejecutar la API en un contenedor de producción y verificar su funcionamiento con MongoDB externo.
+### Infraestructura
 
-Para futuras etapas se contempla:
-
-### Docker
-
-- Dockerfile multi-stage.
-- Docker Compose.
-- Orquestación de la API y MongoDB.
-- Configuración de servicios y dependencias.
-- Health checks a nivel de contenedor.
-- Volúmenes persistentes.
-- Posible imagen específica de testing.
-- Revisión adicional del tamaño de la imagen.
+- Imagen específica para ejecutar tests dentro de Docker, si se requiere.
+- Autenticación de MongoDB y gestión de secretos para despliegues públicos.
+- Replica set en un entorno de Compose de desarrollo si se desea ejecutar allí el seed transaccional.
+- Políticas de backup, restauración y retención de volúmenes.
+- Verificación adicional de persistencia de archivos físicos mediante cargas reales y recreación de contenedores.
 
 ### Persistencia y concurrencia
 
-- Evaluación de transacciones para operaciones que modifican múltiples documentos relacionados.
-- Revisión de estrategias de consistencia entre archivos físicos y metadatos.
+- Evaluación de transacciones para operaciones que modifican múltiples documentos relacionados fuera del seed.
+- Revisión de consistencia entre archivos físicos y metadatos.
 - Políticas de eliminación y retención de archivos.
 - Almacenamiento compartido para múltiples instancias.
 - Migración de metadatos antiguos cuando corresponda.
 
+### Seguimiento
+
+- Historial de eventos y transiciones de estado estrictas, si lo requiere el negocio.
+- Sincronización de estados entre pedidos y entregas según reglas de negocio definidas.
+- Geolocalización, si se incorpora posteriormente como requisito.
+
 ### Seguridad
 
-- Autenticación.
-- Autorización.
-- Políticas de acceso a documentos.
-- Validación del contenido binario de archivos.
-- Análisis antimalware.
+- Autenticación, autorización y políticas de acceso a documentos.
+- Validación del contenido binario y análisis antimalware.
 - Protección adicional frente a manipulaciones de rutas y enlaces simbólicos.
 - Revisión del tratamiento de información sensible en logs.
-- Protección adicional para despliegues públicos.
+- Protección perimetral, TLS y restricciones de exposición de servicios.
 - Revisión periódica de dependencias e imágenes base y evaluación individual de vulnerabilidades pendientes.
 
 ### Performance
 
-- Pruebas de carga.
-- Benchmarks con mayores volúmenes de datos.
+- Pruebas de carga y benchmarks con mayores volúmenes de datos.
 - Monitoreo de latencia.
 - Evaluación de paginación mediante cursores.
-- Revisión de índices según los patrones reales de acceso.
+- Revisión de índices según patrones reales de acceso.
 - Cierre ordenado del servidor y conexiones.
 
-Estas consideraciones representan posibles mejoras o funcionalidades pendientes.
-
-No se presentan como implementaciones finalizadas de la Pre-entrega 8.
+El uso de contenedores y las validaciones incorporadas no equivalen a una certificación de seguridad, escalabilidad o disponibilidad para un entorno comercial.
 
 ---
 
@@ -3960,75 +4021,63 @@ No se presentan como implementaciones finalizadas de la Pre-entrega 8.
 
 **Proyecto:** ShipNow API
 
-**Versión:** 1.0.0
+**Versión del paquete:** 1.0.0
 
-**Entrega:** Pre-entrega Módulo 8 — Performance, escalabilidad y Docker.
+**Etiqueta de imagen Docker:** `shipnow-api:1.2.0`
 
-### Funcionalidades principales incorporadas
+**Entrega:** Proyecto final.
 
-- Paginación de usuarios, pedidos y entregas.
-- Filtros de búsqueda.
-- Validación centralizada de paginación.
-- Optimización de consultas a MongoDB.
-- Utilización de `lean()`.
-- Utilización de `Promise.all()`.
-- Proyecciones de campos.
-- Optimización de relaciones mediante `populate()`.
-- Incorporación y revisión de índices.
-- Reducción del tamaño de las respuestas.
-- Operaciones asincrónicas sobre archivos.
-- Límites de carga.
-- Actualizaciones atómicas de documentos y comprobantes.
-- Protección de campos internos.
-- Validación estricta de datos.
-- Manejo de claves duplicadas.
-- Configuración centralizada de entornos.
-- Restricción de endpoints internos.
-- Health Check.
-- Optimización de logging.
-- Actualización de Swagger.
-- Ampliación del testing automatizado.
-- Dockerfile.
-- `.dockerignore`.
-- Construcción y ejecución de la imagen de producción.
-- Verificación de funcionamiento dentro de Docker.
-- Actualización de dependencias y revisión de seguridad mediante npm audit y Docker Scout.
-- Migración de la imagen base a Debian 13 Trixie Slim.
+**Repositorio:** https://github.com/C-Lionel/Backend-III_ShipNow
 
-### Resultados
+### Funcionalidades principales
+
+- Arquitectura por capas y modelos User, Order y Delivery.
+- CRUD, relaciones, mocking y seed transaccional.
+- Manejo centralizado de errores y validación de campos autorizados.
+- Logging con Winston, rotación y archivos activos `error.log` y `combined.log`.
+- Swagger configurable y colección Postman.
+- Testing automatizado con MongoDB temporal.
+- Carga de documentos y comprobantes con Multer y metadatos portables.
+- Paginación, filtros, índices, proyecciones y actualizaciones atómicas de arreglos.
+- Health Check con estado de conexión de MongoDB y límites explícitos del body HTTP.
+- Tracking de entregas y registro automático de fechas.
+- Dockerfile multi-stage, ejecución sin privilegios y healthcheck de API.
+- Docker Compose con MongoDB 8.0, dependencia saludable y volúmenes persistentes.
+
+### Resultados y alcance de verificación
 
 | Indicador | Resultado |
 |---|---|
-| Tests automatizados aprobados | 206 |
-| Tests fallidos | 0 |
-| Tests nuevos respecto al Módulo 7 | 123 |
-| Tests de regresión de la auditoría | 47 |
-| Operaciones Swagger en desarrollo | 24 |
-| Operaciones Swagger en producción | 18 |
+| Suite aprobada en la pre-entrega 8 | 206 pruebas |
+| Última ejecución con resultado numérico confirmado | 226 pruebas aprobadas |
+| Suite final prevista | 232 pruebas (confirmar en ejecución de cierre) |
+| Operaciones Swagger previstas en desarrollo / testing | 25 |
+| Operaciones Swagger previstas en producción | 19 |
 | Esquemas compartidos de Swagger | 18 |
-| Construcción de Docker | Exitosa |
-| Ejecución del contenedor | Exitosa |
-| Health Check | Verificado |
-| Consultas a MongoDB desde Docker | Verificadas |
-| Restricciones de producción | Verificadas |
-| Directorios y permisos | Verificados |
-| Vulnerabilidades altas y críticas de npm | 0 detectadas |
-| Vulnerabilidades críticas de Docker Scout | 0 detectadas |
-| Vulnerabilidades totales de Docker Scout | 56 (antes: 92) |
-| Reducción del total detectado | 39,1 % |
+| Imagen multi-stage | Construcción y ejecución verificadas |
+| Tamaño observado | 403 MB |
+| Reducción frente a imagen anterior | 30 MB (6,93 %) |
+| Docker Compose | Configuración y ejecución verificadas |
+| Healthchecks | Ambos servicios saludables |
+| Detección y recuperación de fallo de API | Verificadas en imagen 1.1.0 |
+| Volúmenes nombrados | 3 |
+| Persistencia de MongoDB tras recrear contenedores | Verificada |
+| Archivos activos de Winston | Verificados en Compose |
+| Directorios uploads | Verificados; persistencia de cargas físicas no ensayada |
+| Auditoría de seguridad histórica | Documentada en su sección correspondiente |
 
 **Base de testing:** MongoDB temporal mediante `mongodb-memory-server`.
 
-**Imagen de Docker:** `shipnow-api:1.0.0`.
+**Imagen base de API:** `node:24-trixie-slim`.
 
-**Imagen base:** `node:24-trixie-slim`.
+**Imagen de MongoDB en Compose:** `mongo:8.0`.
 
-**Instalación:** Dependencias administradas mediante npm y `package-lock.json`.
+**Instalación:** npm y `package-lock.json`.
 
 **Documentación interactiva:** http://localhost:8080/api/docs
 
 **Health Check:** http://localhost:8080/api/health
 
-**Repositorio:** https://github.com/C-Lionel/Backend-III_ShipNow
+**Colección Postman:** `postman/ShipNow.postman_collection.json`.
 
-**Licencia:** MIT.
+**Licencia:** MIT (según la información del proyecto).

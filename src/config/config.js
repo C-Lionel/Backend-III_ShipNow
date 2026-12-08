@@ -74,10 +74,23 @@ if (!allowedLogLevels.includes(logLevel)) {
   );
 }
 
+// Configurar disponibilidad de Swagger.
+const swaggerEnabledValue =
+  process.env.SWAGGER_ENABLED?.trim() ?? "true";
+
+if (!["true", "false"].includes(swaggerEnabledValue)) {
+  throw new Error(
+    "SWAGGER_ENABLED debe ser true o false"
+  );
+}
+
+const swaggerEnabled = swaggerEnabledValue === "true";
+
 // Configuración centralizada de la aplicación.
 export const config = Object.freeze({
   port,
   mongoUri: isTest ? null : process.env.MONGODB_URI,
   nodeEnv,
-  logLevel
+  logLevel,
+  swaggerEnabled
 });

@@ -39,6 +39,22 @@ class DeliveriesController {
     }
   }
 
+  // Consultar el seguimiento de una entrega
+  async getTracking(req, res, next) {
+    try {
+      const tracking = await deliveriesService.getTracking(
+        req.params.id
+      );
+
+      res.status(200).json({
+        status: "success",
+        payload: tracking
+      });
+    } catch (error) {
+      next(error);
+    }
+  }
+
   async create(req, res, next) {
     try {
       const delivery = await deliveriesService.create(req.body);

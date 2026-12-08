@@ -65,6 +65,12 @@ export const ErrorDictionary = {
     code: "INVALID_JSON"
   },
 
+  PAYLOAD_TOO_LARGE: {
+    statusCode: 413,
+    message: "El cuerpo de la solicitud supera el tamaño máximo permitido de 100 kB",
+    code: "PAYLOAD_TOO_LARGE"
+  },
+
   VALIDATION_ERROR: {
     statusCode: 400,
     message: "Los datos proporcionados no son válidos",
@@ -106,6 +112,7 @@ export const ErrorDictionary = {
     message: "No se puede eliminar un pedido que tiene una entrega asociada",
     code: "ORDER_HAS_DELIVERY"
   },
+
   INVALID_DELIVERY_ID: {
     statusCode: 400,
     message: "ID de entrega inválido",
@@ -141,7 +148,7 @@ export const ErrorDictionary = {
     message: "No es posible cambiar el pedido de una entrega",
     code: "DELIVERY_ORDER_CHANGE_FORBIDDEN"
   },
-  
+
   SEED_FORBIDDEN: {
     statusCode: 403,
     message: "El seed solo está permitido en desarrollo",

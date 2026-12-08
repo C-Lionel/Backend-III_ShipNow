@@ -1,4 +1,3 @@
-
 import { Router } from "express";
 
 import deliveriesController from "../controllers/deliveries.controller.js";
@@ -23,6 +22,11 @@ const validateDelivery = async (req, res, next) => {
 // Obtener todas las entregas
 router.get("/", (req, res, next) =>
   deliveriesController.findAll(req, res, next)
+);
+
+// Consultar el seguimiento de una entrega
+router.get("/:id/tracking", (req, res, next) =>
+  deliveriesController.getTracking(req, res, next)
 );
 
 // Obtener una entrega por ID

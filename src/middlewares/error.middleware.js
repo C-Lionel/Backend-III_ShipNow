@@ -36,6 +36,11 @@ const errorMiddleware = (err, req, res, next) => {
     err = new AppError(ErrorDictionary.INVALID_JSON);
   }
 
+  // Cuerpo de la solicitud superior al tamaño máximo permitido.
+  if (err.type === "entity.too.large") {
+    err = new AppError(ErrorDictionary.PAYLOAD_TOO_LARGE);
+  }
+
   // Errores de validación de Mongoose.
   if (err.name === "ValidationError") {
     err = new AppError(ErrorDictionary.VALIDATION_ERROR);

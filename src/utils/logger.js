@@ -49,19 +49,25 @@ if (config.nodeEnv === "development") {
 if (config.nodeEnv !== "test") {
   transports.push(
     new winston.transports.DailyRotateFile({
-      filename: "logs/error-%DATE%.log",
+      dirname: "logs",
+      filename: "error-%DATE%.log",
       datePattern: "YYYY-MM-DD",
       level: "error",
       maxSize: "10m",
-      maxFiles: "14d"
+      maxFiles: "14d",
+      createSymlink: true,
+      symlinkName: "error.log"
     }),
 
     new winston.transports.DailyRotateFile({
-      filename: "logs/combined-%DATE%.log",
+      dirname: "logs",
+      filename: "combined-%DATE%.log",
       datePattern: "YYYY-MM-DD",
       level: config.logLevel,
       maxSize: "10m",
-      maxFiles: "14d"
+      maxFiles: "14d",
+      createSymlink: true,
+      symlinkName: "combined.log"
     })
   );
 }

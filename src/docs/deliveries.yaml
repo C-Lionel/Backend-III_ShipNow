@@ -249,6 +249,13 @@ paths:
 
         También se vincula la nueva entrega con el pedido asociado.
 
+        El tamaño máximo permitido para el cuerpo de las solicitudes
+        JSON y URL encoded es de 100 kB (102.400 bytes).
+
+        Si se supera este límite, la solicitud se rechaza antes
+        de ejecutar la lógica de negocio y se devuelve HTTP 413
+        con el código PAYLOAD_TOO_LARGE.
+
       requestBody:
         required: true
         content:
@@ -361,6 +368,17 @@ paths:
                 status: error
                 message: Este pedido ya tiene una entrega
                 code: DELIVERY_ALREADY_EXISTS
+
+        "413":
+          description: El cuerpo de la solicitud supera los 100 kB (PAYLOAD_TOO_LARGE)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              example:
+                status: error
+                message: El cuerpo de la solicitud supera el tamaño máximo permitido de 100 kB
+                code: PAYLOAD_TOO_LARGE
 
         "500":
           description: Error interno del servidor
@@ -490,8 +508,24 @@ paths:
         Los comprobantes únicamente pueden cargarse mediante
         POST /api/deliveries/{id}/proof.
 
+        Al asignar un repartidor, se registra assignedAt si aún
+        no existe una fecha de asignación.
+
+        Al establecer el estado delivered, se registra deliveredAt
+        si aún no existe una fecha de entrega.
+
+        Las fechas registradas se conservan en actualizaciones
+        posteriores, incluso al quitar o cambiar el repartidor.
+
         Las actualizaciones autorizadas conservan los campos
         que no se modifican y la relación con el pedido asociado.
+
+        El tamaño máximo permitido para el cuerpo de las solicitudes
+        JSON y URL encoded es de 100 kB (102.400 bytes).
+
+        Si se supera este límite, la solicitud se rechaza antes
+        de ejecutar la lógica de negocio y se devuelve HTTP 413
+        con el código PAYLOAD_TOO_LARGE.
 
       requestBody:
         required: true
@@ -591,6 +625,17 @@ paths:
                 message: Entrega no encontrada
                 code: DELIVERY_NOT_FOUND
 
+        "413":
+          description: El cuerpo de la solicitud supera los 100 kB (PAYLOAD_TOO_LARGE)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              example:
+                status: error
+                message: El cuerpo de la solicitud supera el tamaño máximo permitido de 100 kB
+                code: PAYLOAD_TOO_LARGE
+
         "500":
           description: Error interno del servidor
           content:
@@ -621,6 +666,147 @@ paths:
                     properties:
                       payload:
                         $ref: "#/components/schemas/Delivery"
+
+        "400":
+          description: ID inválido (INVALID_DELIVERY_ID)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              example:
+                status: error
+                message: ID de entrega inválido
+                code: INVALID_DELIVERY_ID
+
+        "404":
+          description: Entrega inexistente (DELIVERY_NOT_FOUND)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              example:
+                status: error
+                message: Entrega no encontrada
+                code: DELIVERY_NOT_FOUND
+
+        "500":
+          description: Error interno del servidor
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              example:
+                status: error
+                message: Error interno del servidor
+                code: INTERNAL_SERVER_ERROR
+
+  /api/deliveries/{id}/tracking:
+    get:
+      tags: [Deliveries]
+      summary: Consultar el seguimiento de una entrega
+      description: |
+        Devuelve el estado actual, prioridad, pedido asociado,
+        datos básicos del repartidor y fechas de seguimiento.
+
+        Si no existe un repartidor asociado, driver es null.
+        Si el pedido referenciado no existe, orderId es null.
+
+        assignedAt y deliveredAt representan la primera asignación
+        y la primera entrega registradas, respectivamente. Si no
+        existe una fecha registrada, se devuelve null.
+
+        No incluye comprobantes, contraseñas, documentos ni
+        información de ubicación geográfica en tiempo real.
+        No constituye un historial de cambios de estado.
+
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Identificador MongoDB de la entrega
+          schema:
+            type: string
+            pattern: "^[a-fA-F0-9]{24}$"
+            example: "671a2b3c4d5e6f7890123458"
+
+      responses:
+        "200":
+          description: Seguimiento obtenido correctamente
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/SuccessResponse"
+                  - type: object
+                    required: [payload]
+                    properties:
+                      payload:
+                        type: object
+                        required:
+                          - deliveryId
+                          - orderId
+                          - status
+                          - priority
+                          - driver
+                          - assignedAt
+                          - deliveredAt
+                          - createdAt
+                          - updatedAt
+                        properties:
+                          deliveryId:
+                            type: string
+                            pattern: "^[a-fA-F0-9]{24}$"
+                          orderId:
+                            type: string
+                            pattern: "^[a-fA-F0-9]{24}$"
+                            nullable: true
+                          status:
+                            type: string
+                            enum: [pending, assigned, in_transit, delivered]
+                          priority:
+                            type: string
+                            enum: [low, normal, high]
+                          driver:
+                            type: object
+                            nullable: true
+                            required: [_id, firstName, lastName]
+                            properties:
+                              _id:
+                                type: string
+                                pattern: "^[a-fA-F0-9]{24}$"
+                              firstName:
+                                type: string
+                              lastName:
+                                type: string
+                          assignedAt:
+                            type: string
+                            format: date-time
+                            nullable: true
+                          deliveredAt:
+                            type: string
+                            format: date-time
+                            nullable: true
+                          createdAt:
+                            type: string
+                            format: date-time
+                          updatedAt:
+                            type: string
+                            format: date-time
+              example:
+                status: success
+                payload:
+                  deliveryId: "671a2b3c4d5e6f7890123458"
+                  orderId: "671a2b3c4d5e6f7890123457"
+                  status: in_transit
+                  priority: normal
+                  driver:
+                    _id: "671a2b3c4d5e6f7890123459"
+                    firstName: Carlos
+                    lastName: Gomez
+                  assignedAt: "2026-12-08T12:00:00.000Z"
+                  deliveredAt: null
+                  createdAt: "2026-12-08T11:00:00.000Z"
+                  updatedAt: "2026-12-08T13:00:00.000Z"
 
         "400":
           description: ID inválido (INVALID_DELIVERY_ID)

@@ -2,16 +2,21 @@ paths:
   /api/health:
     get:
       tags: [Health]
-      summary: Verificar el estado del servidor
+      summary: Verificar el estado del servidor y de MongoDB
       description: >
-        Comprueba que la API está funcionando.
-        Devuelve el estado del servidor, el entorno de ejecución,
-        el tiempo de actividad del proceso en segundos y la fecha
-        y hora actuales en formato ISO 8601.
-        No verifica la conexión con MongoDB.
+        Comprueba que la API está funcionando e informa el estado
+        de la conexión con MongoDB mediante Mongoose.
+        Devuelve el estado general de la aplicación, el entorno de ejecución,
+        el tiempo de actividad del proceso en segundos, la fecha y hora
+        actuales en formato ISO 8601 y el estado de la conexión
+        con la base de datos.
+        Responde con HTTP 200 cuando MongoDB está conectado
+        y HTTP 503 cuando la conexión no está disponible.
+        La comprobación utiliza el estado de conexión de Mongoose
+        y no ejecuta una consulta adicional a MongoDB.
       responses:
         "200":
-          description: Servidor funcionando correctamente
+          description: Servidor funcionando correctamente y MongoDB conectado
           content:
             application/json:
               schema:
@@ -21,6 +26,7 @@ paths:
                   - environment
                   - uptime
                   - timestamp
+                  - database
                 properties:
                   status:
                     type: string
@@ -39,4 +45,60 @@ paths:
                   timestamp:
                     type: string
                     format: date-time
-                    example: "2026-11-10T12:00:00.000Z"
+                    example: "2026-12-08T12:00:00.000Z"
+                  database:
+                    type: object
+                    description: Estado de la conexión con MongoDB
+                    required:
+                      - status
+                    properties:
+                      status:
+                        type: string
+                        enum: [connected]
+                        example: connected
+
+        "503":
+          description: Servicio no disponible debido al estado de conexión con MongoDB
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - status
+                  - environment
+                  - uptime
+                  - timestamp
+                  - database
+                properties:
+                  status:
+                    type: string
+                    enum: [error]
+                    example: error
+                  environment:
+                    type: string
+                    enum: [development, test, production]
+                    description: Entorno de ejecución de la aplicación
+                    example: development
+                  uptime:
+                    type: integer
+                    minimum: 0
+                    description: Tiempo de actividad del proceso en segundos
+                    example: 28
+                  timestamp:
+                    type: string
+                    format: date-time
+                    example: "2026-12-08T12:00:00.000Z"
+                  database:
+                    type: object
+                    description: Estado de la conexión con MongoDB
+                    required:
+                      - status
+                    properties:
+                      status:
+                        type: string
+                        enum:
+                          - disconnected
+                          - connecting
+                          - disconnecting
+                          - unknown
+                        example: disconnected
